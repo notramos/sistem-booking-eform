@@ -70,7 +70,7 @@ export function AllBookingsTable() {
       </div>
 
       <Card>
-        <CardContent className="p-4">
+        <CardContent className="p-4 sm:pt-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
             <Select
               label="Status"

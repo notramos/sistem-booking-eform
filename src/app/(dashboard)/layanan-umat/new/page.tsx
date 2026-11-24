@@ -21,6 +21,7 @@ import type { ServiceTypeConfig, ServiceFieldConfig } from '@/types';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { canRequestService } from '@/lib/service-access';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 type FormData = Record<string, string>;
 
@@ -286,15 +287,13 @@ export default function NewCongregationServicePage() {
         <ArrowLeft className="w-4 h-4" /> Kembali
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">{config?.label ?? 'Pelayanan Umat'}</h1>
-        <p className="text-muted-foreground mt-1">{config?.description ?? 'Ajukan permohonan pelayanan umat'}</p>
+      <PageHeader context="Form pelayanan" title={config?.label ?? 'Pelayanan umat'} description={config?.description ?? 'Ajukan permohonan pelayanan umat'}>
         {config?.value === 'permohonan_misa' && formData['dynamic_fields.jenis_misa'] && (
           <p className="mt-2 text-sm font-medium text-primary">
             Jenis permohonan: {getMisaKindLabel(formData['dynamic_fields.jenis_misa'])}
           </p>
         )}
-      </div>
+      </PageHeader>
 
       <Card>
         <CardHeader className="pb-4">

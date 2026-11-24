@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { ErrorState } from "@/components/ui/error-state";
 import Link from "next/link";
@@ -23,9 +23,6 @@ import {
   Calendar,
   Building2,
   Clock,
-  CheckCircle2,
-  XCircle,
-  Ban,
 } from "lucide-react";
 import {
   formatDate,
@@ -34,6 +31,7 @@ import {
   getStatusLabel,
   getRoomDisplayName,
 } from "@/lib/utils";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 const activeStatuses = ["pending", "approved"];
 
@@ -50,7 +48,7 @@ export default function RoomDetailPage() {
   }, [room?.bookings]);
 
   if (isLoading) {
-    return <Spinner size="lg" center label="Memuat detail ruangan..." />;
+    return <div className="space-y-5" role="status" aria-label="Memuat detail ruangan"><Skeleton className="h-9 w-72" /><Skeleton className="h-5 w-96 max-w-full" /><div className="grid gap-5 lg:grid-cols-3"><Skeleton className="h-72 lg:col-span-2" /><Skeleton className="h-72" /></div></div>;
   }
 
   if (isError) {
@@ -86,12 +84,19 @@ export default function RoomDetailPage() {
         <ArrowLeft className="w-4 h-4" /> Kembali ke daftar ruangan
       </Link>
 
+      <PageHeader
+        context="Detail ruangan"
+        title={getRoomDisplayName(room)}
+        description={`${room.capacity} orang · ${room.building || 'Lokasi belum diisi'}${room.floor ? `, lantai ${room.floor}` : ''}`}
+        actions={<Button asChild><Link href="/booking/calendar"><Calendar aria-hidden /> Pilih jadwal booking</Link></Button>}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           <Card>
             <CardHeader>
               <div>
-                <CardTitle className="text-2xl">{getRoomDisplayName(room)}</CardTitle>
+                <CardTitle className="text-lg">Tentang ruangan</CardTitle>
                 <CardDescription>
                   {room.name}{room.category?.name ? ` · ${room.category.name}` : ''}
                 </CardDescription>
@@ -228,23 +233,6 @@ export default function RoomDetailPage() {
         </div>
 
         <div className="space-y-4">
-          <Card>
-            <CardContent className="p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <Building2 className="w-5 h-5 text-primary" />
-                <h3 className="font-semibold text-foreground">
-                  Booking Ruangan
-                </h3>
-              </div>
-              <Link href="/booking/calendar">
-                <Button className="w-full">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Booking Lewat Kalender
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
           {room.images && room.images.length > 0 && (
             <Card>
               <CardHeader>

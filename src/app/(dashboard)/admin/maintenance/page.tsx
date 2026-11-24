@@ -14,6 +14,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Pencil, Trash2, X, XCircle } from 'lucide-react';
 import { formatDate, getRoomDisplayLabel } from '@/lib/utils';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 interface MaintenanceSchedule {
   id: string;
@@ -114,15 +115,12 @@ export default function AdminMaintenancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Jadwal Maintenance</h1>
-          <p className="text-muted-foreground mt-1">Kelola jadwal perawatan dan perbaikan ruangan</p>
-        </div>
-        <Button onClick={() => { resetForm(); setShowForm(!showForm); }}>
-          <Plus className="w-4 h-4 mr-2" />Tambah Jadwal
-        </Button>
-      </div>
+      <PageHeader
+        context="Operasional ruangan"
+        title="Jadwal maintenance"
+        description="Kelola waktu perawatan ruangan agar tidak berbenturan dengan peminjaman."
+        actions={<Button onClick={() => { resetForm(); setShowForm(!showForm); }}><Plus aria-hidden /> Tambah jadwal</Button>}
+      />
 
       {showForm && (
         <Card>

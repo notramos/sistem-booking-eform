@@ -61,7 +61,7 @@ export function IntensiMisaReport() {
 
   return (
     <div className="space-y-4">
-      <Card><CardContent className="p-4 space-y-4">
+      <Card><CardContent className="space-y-4 p-4 sm:pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => quickRange(false)}>Hari Ini</Button>
           <Button variant="outline" size="sm" onClick={() => quickRange(true)}>Minggu Ini</Button>

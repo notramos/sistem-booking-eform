@@ -12,6 +12,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from '@/components/ui/sheet';
 import { TooltipCell } from '@/components/booking/TooltipCell';
+import { MobileCalendarView } from '@/components/booking/MobileCalendarView';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useCalendarEvents } from '@/hooks/useBookings';
 import { useAuth } from '@/hooks/useAuth';
 import { useHolidays } from '@/hooks/useHolidays';
@@ -21,51 +23,24 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Plus, CalendarDays, Clock, MapPin, Eye, CalendarPlus, Info, ScrollText, DoorOpen, ListChecks, FileCheck2, BellRing, List } from 'lucide-react';
 import { getStatusColor, getStatusLabel, getMaxBookableDate } from '@/lib/utils';
 import { BOOKING_MIN_ADVANCE_DAYS, OPERATING_HOURS, TATA_TERTIB_TEXT } from '@/lib/constants';
+import {
+  DAY_NAMES,
+  formatCalendarTime as formatTime,
+  formatLocalDate,
+  getMonthDays,
+  isSameCalendarDay as isSameDay,
+  MONTH_NAMES,
+} from '@/lib/calendar';
 import type { CalendarEvent } from '@/types';
-
-const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-const MONTH_NAMES = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
-
-function getMonthDays(year: number, month: number) {
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  const startPad = firstDay.getDay();
-  const daysInMonth = lastDay.getDate();
-  const totalCells = Math.ceil((startPad + daysInMonth) / 7) * 7;
-  const days: (number | null)[] = [];
-  for (let i = 0; i < totalCells; i++) {
-    const dayNum = i - startPad + 1;
-    days.push(dayNum >= 1 && dayNum <= daysInMonth ? dayNum : null);
-  }
-  return days;
-}
-
-function formatLocalDate(d: Date) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 function toDateStr(iso: string) {
   return iso.slice(0, 10);
 }
 
-function formatTime(value: string) {
-  return value.slice(0, 5);
-}
-
-function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
 function calendarEventColor(event: CalendarEvent) {
-  if (event.status === 'completed') return '#87919A';
-  if (event.room.toLowerCase().includes('auditorium')) return '#8273A8';
-  return '#5E8C72';
+  if (event.status === 'completed') return 'hsl(var(--muted-foreground))';
+  if (event.room.toLowerCase().includes('auditorium')) return 'hsl(var(--info))';
+  return 'hsl(var(--success))';
 }
 
 export default function CalendarPage() {
@@ -74,8 +49,9 @@ export default function CalendarPage() {
   const router = useRouter();
   const today = useMemo(() => new Date(), []);
   const [currentDate, setCurrentDate] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>(() => formatLocalDate(today));
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [mobileMonthOpen, setMobileMonthOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -119,7 +95,7 @@ export default function CalendarPage() {
     return map;
   }, [filteredEvents]);
 
-  const eventsOnSelectedDate = selectedDate ? eventsByDate.get(selectedDate) ?? [] : [];
+  const eventsOnSelectedDate = eventsByDate.get(selectedDate) ?? [];
 
   const days = useMemo(() => getMonthDays(year, month), [year, month]);
 
@@ -140,7 +116,6 @@ export default function CalendarPage() {
 
   function navigate(delta: number) {
     setCurrentDate(new Date(year, month + delta, 1));
-    setSelectedDate(null);
   }
 
   function goToday() {
@@ -148,7 +123,13 @@ export default function CalendarPage() {
     setSelectedDate(formatLocalDate(today));
   }
 
-  const anyPanelOpen = sheetOpen || showGuide || showRules || legendOpen;
+  function selectDate(date: string) {
+    const [selectedYear, selectedMonth] = date.split('-').map(Number);
+    setSelectedDate(date);
+    setCurrentDate(new Date(selectedYear, selectedMonth - 1, 1));
+  }
+
+  const anyPanelOpen = sheetOpen || mobileMonthOpen || showGuide || showRules || legendOpen;
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -162,7 +143,6 @@ export default function CalendarPage() {
       else if (e.key === 'ArrowRight' && canGoNext) setCurrentDate(new Date(year, month + 1, 1));
       else return;
 
-      setSelectedDate(null);
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -170,30 +150,63 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Peminjaman Ruangan</h1>
-          <p className="text-muted-foreground mt-1">Lihat jadwal peminjaman ruangan</p>
-          {!canViewAll && <p className="text-xs text-muted-foreground mt-1">Jadwal semua booking disetujui dan selesai dapat dilihat. Detail hanya dapat dibuka untuk booking Anda sendiri.</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="Peminjaman Ruangan"
+        description="Lihat jadwal, periksa ketersediaan, dan ajukan peminjaman ruangan paroki."
+        actions={(
+          <div className="hidden flex-wrap items-center gap-2 sm:flex">
           <Button variant="outline" size="sm" onClick={() => setShowGuide(true)}>
-            <ListChecks className="w-4 h-4 mr-1.5" /> Cara Memesan
+            <ListChecks aria-hidden /> Cara Memesan
           </Button>
           <Button variant="outline" size="sm" onClick={() => setShowRules(true)}>
-            <ScrollText className="w-4 h-4 mr-1.5" /> Tata Tertib
+            <ScrollText aria-hidden /> Tata Tertib
           </Button>
-          <Link href={`/booking/new?date=${minDateStr}`}>
-            <Button>
-              <Plus className="w-4 h-4 mr-2" /> Booking Baru
-            </Button>
-          </Link>
-        </div>
+          <Button asChild>
+            <Link href={`/booking/new?date=${minDateStr}`}>
+              <Plus aria-hidden /> Ajukan Booking
+            </Link>
+          </Button>
+          </div>
+        )}
+      >
+        {!canViewAll && (
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Jadwal booking yang disetujui dan selesai dapat dilihat. Detail hanya tersedia untuk booking Anda sendiri.
+          </p>
+        )}
+      </PageHeader>
+
+      <div className="sm:hidden">
+        {isLoading ? (
+          <div className="-mx-4 border-y bg-card py-12">
+            <Spinner size="lg" center label="Memuat jadwal..." />
+          </div>
+        ) : isError ? (
+          <div className="-mx-4 border-y bg-card px-4 py-8">
+            <ErrorState message="Gagal memuat jadwal kalender." onRetry={() => refetch()} />
+          </div>
+        ) : (
+          <MobileCalendarView
+            selectedDate={selectedDate}
+            today={todayStr}
+            minDate={minDateStr}
+            maxDate={maxDateStr}
+            visibleMonth={currentDate}
+            eventsByDate={eventsByDate}
+            holidays={holidays}
+            monthOpen={mobileMonthOpen}
+            canGoNextMonth={canGoNext}
+            onMonthOpenChange={setMobileMonthOpen}
+            onNavigateVisibleMonth={navigate}
+            onSelectDate={selectDate}
+            onShowGuide={() => setShowGuide(true)}
+            onShowRules={() => setShowRules(true)}
+          />
+        )}
       </div>
 
       {/* Calendar */}
-      <Card>
+      <Card className="hidden sm:block">
         <CardHeader className="pb-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center justify-between sm:justify-start gap-2">
@@ -245,19 +258,19 @@ export default function CalendarPage() {
                     <div className="absolute right-0 top-full mt-1 z-50 w-56 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover text-popover-foreground shadow-lg p-3 space-y-2 text-sm">
                       <p className="font-medium text-xs text-muted-foreground mb-1">Keterangan</p>
                       <span className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#5E8C72] inline-block" /> Booking Disetujui
+                        <span className="w-2.5 h-2.5 rounded-full bg-success inline-block" /> Booking Disetujui
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: '#8273A8' }} /> Auditorium Disetujui
+                        <span className="w-2.5 h-2.5 rounded-full bg-info inline-block" /> Auditorium Disetujui
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#87919A] inline-block" /> Booking Selesai
+                        <span className="w-2.5 h-2.5 rounded-full bg-muted-foreground inline-block" /> Booking Selesai
                       </span>
                       <span className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/30 inline-block" /> Belum bisa dipesan (H+{BOOKING_MIN_ADVANCE_DAYS})
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#D58A4A] inline-block" /> Hari Libur Nasional
+                        <span className="w-2.5 h-2.5 rounded-full bg-warning inline-block" /> Hari Libur Nasional
                       </span>
                     </div>
                   </>
@@ -315,19 +328,19 @@ export default function CalendarPage() {
                       title={holiday?.name}
                       className={`relative border-r border-b border-border p-1.5 min-h-[64px] sm:min-h-[88px] transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#E7F0EA] hover:bg-[#DDEBE1]'
+                          ? 'bg-success-subtle hover:bg-success-subtle/75'
                           : isTooSoon
                             ? 'bg-muted/35 hover:bg-muted/55'
                             : isPast && isRed
-                              ? 'bg-[#F4EEE5] hover:bg-[#EEE3D5]'
+                              ? 'bg-muted/45 hover:bg-muted/65'
                             : isPast
                               ? 'bg-muted/30 hover:bg-muted/45'
                           : isToday
-                            ? 'bg-[#F0F6F1] hover:bg-[#E7F0EA]'
+                            ? 'bg-success-subtle/70 hover:bg-success-subtle'
                               : isRed
-                                ? 'bg-[#FFF8ED] hover:bg-[#FFF1D8] dark:bg-[#3b2d20]/40 dark:hover:bg-[#4a3826]/50'
+                                ? 'bg-warning-subtle/75 hover:bg-warning-subtle'
                               : 'hover:bg-accent/60'
-                      } ${isToday ? 'ring-2 ring-[#5E8C72] ring-inset' : ''} ${isTooSoon ? 'text-muted-foreground' : ''}`}
+                      } ${isToday ? 'ring-2 ring-success ring-inset' : ''} ${isTooSoon ? 'text-muted-foreground' : ''}`}
                       onClick={() => {
                         setSelectedDate(dateStr);
                         // Tanggal lampau tetap bisa dibuka untuk melihat riwayat — tak perlu
@@ -339,13 +352,13 @@ export default function CalendarPage() {
                       }}
                     >
                       {holiday && (
-                        <span className="absolute top-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-[#D58A4A] shrink-0" aria-hidden />
+                        <span className="absolute top-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-warning shrink-0" aria-hidden />
                       )}
                       <div className={`absolute top-1 right-1 text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full ${
                         isToday
-                          ? 'bg-[#5E8C72] text-white'
+                          ? 'bg-success text-success-foreground'
                             : isRed
-                              ? 'text-[#A85D3A] dark:text-[#E4A477]'
+                              ? 'text-warning'
                             : isTooSoon
                               ? 'text-muted-foreground'
                               : 'text-foreground'
@@ -436,7 +449,7 @@ export default function CalendarPage() {
 
       {/* Panduan cara memesan ruangan */}
       <Dialog open={showGuide} onOpenChange={setShowGuide}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ListChecks className="w-4 h-4 text-primary" /> Cara Memesan Ruangan
@@ -485,7 +498,7 @@ export default function CalendarPage() {
 
       {/* Tata tertib & ketentuan booking */}
       <Dialog open={showRules} onOpenChange={setShowRules}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ScrollText className="w-4 h-4 text-primary" /> Tata Tertib & Ketentuan Booking Ruangan
@@ -507,7 +520,7 @@ export default function CalendarPage() {
       </Dialog>
 
       {/* Agenda — panel geser dari kanan, muncul saat tanggal diklik */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen} side="responsive">
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen} side="responsive" label="Agenda booking tanggal terpilih">
         <SheetContent>
           <SheetHeader>
             <SheetTitle>

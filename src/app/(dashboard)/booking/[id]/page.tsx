@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import {
   Clock, FileText, XCircle, CheckCircle2, ArrowLeft, PlayCircle, Pencil, Info, Trash2,
-  CalendarDays, User as UserIcon,
+  CalendarDays, CalendarX2, ChevronDown, User as UserIcon,
 } from 'lucide-react'
 import {
   useBooking, useCancelBooking,
@@ -29,7 +29,7 @@ import {
 import { useDayAvailability } from '@/hooks/useRooms'
 import { useAuth } from '@/hooks/useAuth'
 import { cn, formatDate, formatTime, getStatusColor, getStatusLabel, getRoomDisplayLabel } from '@/lib/utils'
-import { getServiceFieldLabel } from '@/lib/service-types'
+import { getServiceFieldLabel, getServiceFieldType } from '@/lib/service-types'
 import { BOOKING_MIN_ADVANCE_DAYS, PURPOSE_LABELS } from '@/lib/constants'
 import type { Booking } from '@/types'
 
@@ -234,36 +234,66 @@ export default function BookingDetailPage() {
   const canCancel = (isOwner || isStaff) && !!booking.is_cancellable
   const hasAnyAction = canActOnApproval || canEdit || canCancel
   const canApproveAfterChecklist = approvalChecks.every(Boolean)
+  const completedChecks = approvalChecks.filter(Boolean).length
 
-  // Dipakai dua kali: card sidebar (desktop) dan action bar melayang (mobile).
-  const actionButtons = (
+  const additionalActions = (
     <>
-      {canActOnApproval && (
-        <>
-          {canStartReview && (
-            <Button variant="outline" className="w-full gap-2" onClick={() => startReviewMutation.mutate(booking.id)} disabled={startReviewMutation.isPending}>
-              <PlayCircle className="h-4 w-4" /> Mulai Review
-            </Button>
-          )}
-          <Button className="w-full gap-2 bg-green-600 hover:bg-green-700 text-white" onClick={() => setShowApprove(true)} disabled={!canApproveAfterChecklist}>
-            <CheckCircle2 className="h-4 w-4" /> Setujui
-          </Button>
-          <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/20 hover:bg-destructive/10" onClick={() => setShowReject(true)}>
-            <XCircle className="h-4 w-4" /> Tolak
-          </Button>
-        </>
-      )}
       {canEdit && (
-        <Link href={`/booking/new?edit=${booking.id}`} className={buttonVariants({ className: 'w-full gap-2' })}>
-          <Pencil className="h-4 w-4" /> Edit Booking
+        <Link href={`/booking/new?edit=${booking.id}`} className={buttonVariants({ variant: 'outline', className: 'min-h-11 w-full gap-2' })}>
+          <Pencil className="h-4 w-4" aria-hidden /> Edit booking
         </Link>
       )}
       {canCancel && (
-        <Button variant="destructive" className="w-full gap-2" onClick={() => setShowCancel(true)}>
-          <XCircle className="h-4 w-4" /> Batalkan
-        </Button>
+        <div>
+          <Button variant="ghost" className="min-h-11 w-full justify-start gap-2 text-destructive hover:bg-destructive/5 hover:text-destructive" onClick={() => setShowCancel(true)}>
+            <CalendarX2 className="h-4 w-4" aria-hidden /> Batalkan booking
+          </Button>
+          <p className="px-4 text-xs leading-relaxed text-muted-foreground">Membatalkan peminjaman, bukan menolak pengajuan.</p>
+        </div>
       )}
     </>
+  )
+
+  const actionButtons = (mobile: boolean) => (
+    <div className="space-y-3">
+      {canActOnApproval && (
+        <div className="space-y-3">
+          {canStartReview && (
+            <Button variant="outline" className="w-full justify-start gap-2" onClick={() => startReviewMutation.mutate(booking.id)} disabled={startReviewMutation.isPending}>
+              <PlayCircle className="h-4 w-4" /> Mulai Review
+            </Button>
+          )}
+          <div className="rounded-md border bg-muted/40 px-3 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="font-semibold text-foreground">Pemeriksaan</span>
+              <span className="font-medium text-foreground" aria-live="polite">{completedChecks} dari {approvalChecks.length} selesai</span>
+            </div>
+            {!canApproveAfterChecklist && (
+              <p className="mt-1 text-muted-foreground">
+                Lengkapi <a href="#checklist-persetujuan" className="font-medium text-primary underline underline-offset-2">checklist pemeriksaan</a> untuk menyetujui.
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button className="min-h-11 w-full gap-2" onClick={() => setShowApprove(true)} disabled={!canApproveAfterChecklist}>
+              <CheckCircle2 className="h-4 w-4" aria-hidden /> Setujui
+            </Button>
+            <Button variant="outline" className="min-h-11 w-full gap-2 border-destructive/25 text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" onClick={() => setShowReject(true)}>
+              <XCircle className="h-4 w-4" aria-hidden /> Tolak
+            </Button>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">{isAdmin ? 'Persetujuan bersifat final dan mengonfirmasi peminjaman ruangan.' : 'Persetujuan meneruskan pengajuan ke admin untuk keputusan akhir.'}</p>
+        </div>
+      )}
+      {(canEdit || canCancel) && (mobile && canActOnApproval ? (
+        <details className="group border-t pt-2">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-md px-2 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            Tindakan lainnya <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="space-y-2 pb-1">{additionalActions}</div>
+        </details>
+      ) : <div className={cn('space-y-2', canActOnApproval && 'border-t pt-3')}>{additionalActions}</div>)}
+    </div>
   )
 
   // ---- Data untuk tampilan web ----
@@ -297,7 +327,8 @@ export default function BookingDetailPage() {
             { label: 'Perlengkapan', value: booking.service_details.equipment?.join(', ') || null },
             ...Object.entries(booking.service_details.dynamic_fields || {}).map(([key, value]) => ({
               label: getServiceFieldLabel(booking.service_details?.service_type_label, key),
-              value: value ? String(value) : null,
+              value: value == null || value === '' ? null : getServiceFieldType(booking.service_details?.service_type_label, key) === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(new Date(`${value.slice(0, 10)}T00:00:00`).getTime())
+                ? formatDate(new Date(`${value.slice(0, 10)}T00:00:00`), 'long') : String(value),
             })),
           ],
         }]
@@ -324,7 +355,7 @@ export default function BookingDetailPage() {
       }]
 
   return (
-    <div className={cn('space-y-4 sm:space-y-6', hasAnyAction && 'pb-24 lg:pb-0')}>
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
         <Link
@@ -407,23 +438,25 @@ export default function BookingDetailPage() {
       </Card>
 
       {canActOnApproval && (
-        <ApprovalChecklist
-          items={[
-            'Tanggal dan jam peminjaman sudah diperiksa.',
-            'Ruangan dan kapasitasnya sudah sesuai kebutuhan.',
-            'Tidak ada konflik jadwal pada ruangan tersebut.',
-            booking.purpose_type === 'latihan_lektor_pemazmur'
-              ? 'Jadwal latihan sudah dipastikan setelah misa selesai; data peminjam dan kegiatan jelas.'
-              : 'Data peminjam dan kegiatan sudah cukup jelas.',
-          ]}
-          checked={approvalChecks}
-          onChange={(index, value) => setApprovalChecks((current) => current.map((item, i) => i === index ? value : item))}
-        />
+        <div id="checklist-persetujuan" className="scroll-mt-24">
+          <ApprovalChecklist
+            items={[
+              'Tanggal dan jam peminjaman sudah diperiksa.',
+              'Ruangan dan kapasitasnya sudah sesuai kebutuhan.',
+              'Tidak ada konflik jadwal pada ruangan tersebut.',
+              booking.purpose_type === 'latihan_lektor_pemazmur'
+                ? 'Jadwal latihan sudah dipastikan setelah misa selesai; data peminjam dan kegiatan jelas.'
+                : 'Data peminjam dan kegiatan sudah cukup jelas.',
+            ]}
+            checked={approvalChecks}
+            onChange={(index, value) => setApprovalChecks((current) => current.map((item, i) => i === index ? value : item))}
+          />
+        </div>
       )}
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         {/* Kolom utama: versi web */}
-        <div className={cn('space-y-4 sm:space-y-6', hasAnyAction ? 'lg:col-span-2' : 'lg:col-span-3')}>
+        <div className={cn('min-w-0 space-y-4 sm:space-y-6', !hasAnyAction && 'lg:col-span-2')}>
           <Card>
             <CardHeader className="p-4 sm:p-6">
               <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
@@ -512,12 +545,13 @@ export default function BookingDetailPage() {
         {/* Sidebar aksi (desktop) — sticky supaya tetap kelihatan saat kolom utama di-scroll.
             Di mobile digantikan action bar melayang di bawah layar (lihat bawah). */}
         {hasAnyAction && (
-          <div className="hidden lg:block lg:sticky lg:top-6 lg:self-start">
+          <div className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:self-start">
             <Card>
               <CardHeader className="p-4 sm:p-6">
-                <CardTitle className="text-base">Aksi</CardTitle>
+                <CardTitle className="text-base">{canActOnApproval ? 'Keputusan pengajuan' : 'Tindakan booking'}</CardTitle>
+                <p className="text-sm text-muted-foreground">{canActOnApproval ? 'Periksa detail sebelum mengambil keputusan.' : 'Kelola booking ini sesuai tindakan yang tersedia.'}</p>
               </CardHeader>
-              <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">{actionButtons}</CardContent>
+              <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">{actionButtons(false)}</CardContent>
             </Card>
           </div>
         )}
@@ -526,8 +560,8 @@ export default function BookingDetailPage() {
       {/* Action bar mobile — supaya staf tidak perlu scroll melewati seluruh detail
           & riwayat hanya untuk menyetujui/menolak. */}
       {hasAnyAction && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
-          <div className="mx-auto grid max-w-lg grid-cols-2 gap-2 [&>*]:w-full">{actionButtons}</div>
+        <div className="sticky bottom-0 z-40 max-h-[60dvh] overflow-y-auto border-t bg-background px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] lg:hidden">
+          <div className="mx-auto max-w-lg">{actionButtons(true)}</div>
         </div>
       )}
 
@@ -542,7 +576,7 @@ export default function BookingDetailPage() {
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowCancel(false)}>Batal</Button>
             <Button variant="destructive" onClick={handleCancel} loading={cancelMutation.isPending}>
-              Ya, Batalkan
+              Ya, batalkan booking
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -559,8 +593,7 @@ export default function BookingDetailPage() {
             </DialogDesc>
           </DialogHeader>
           <div className="py-2">
-            <label className="text-sm font-medium text-foreground mb-1 block">Catatan (opsional)</label>
-            <Textarea rows={2} placeholder="Tambahkan catatan..." value={approveNotes} onChange={(e) => setApproveNotes(e.target.value)} />
+            <Textarea id="booking-approve-notes" label="Catatan (opsional)" rows={2} placeholder="Tambahkan catatan..." value={approveNotes} onChange={(e) => setApproveNotes(e.target.value)} />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowApprove(false)}>Batal</Button>
@@ -576,8 +609,7 @@ export default function BookingDetailPage() {
             <DialogDesc>Masukkan alasan penolakan. Pemohon akan mendapat notifikasi.</DialogDesc>
           </DialogHeader>
           <div className="py-2">
-            <label className="text-sm font-medium text-foreground mb-1 block">Alasan Penolakan *</label>
-            <Textarea rows={3} placeholder="Masukkan alasan penolakan..." value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
+            <Textarea id="booking-reject-reason" label="Alasan Penolakan *" required rows={3} placeholder="Masukkan alasan penolakan..." value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowReject(false)}>Batal</Button>

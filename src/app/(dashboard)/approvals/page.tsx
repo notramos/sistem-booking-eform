@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { BookingApprovalsTab } from '@/components/approvals/BookingApprovalsTab';
 import { ServiceApprovalsTab } from '@/components/approvals/ServiceApprovalsTab';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function ApprovalsPage() {
   const { hasAnyRole } = useAuth();
@@ -23,10 +24,7 @@ export default function ApprovalsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Persetujuan</h1>
-        <p className="text-muted-foreground mt-1">Setujui atau tolak booking ruangan dan permohonan pelayanan umat</p>
-      </div>
+      <PageHeader context="Antrean kerja" title="Persetujuan" description="Tinjau booking ruangan dan permohonan pelayanan yang membutuhkan keputusan." />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <TabsList>

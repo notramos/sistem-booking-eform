@@ -19,8 +19,10 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-3 text-center py-12">
-      <Icon className="w-12 h-12 text-muted-foreground/40" />
+    <div className="flex flex-col items-center gap-3 py-12 text-center" role="status">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
       <div>
         <p className="text-base font-medium text-foreground">{title}</p>
         {description && (
@@ -29,9 +31,7 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
       </div>
       {action && (
         action.href ? (
-          <Link href={action.href}>
-            <Button>{action.label}</Button>
-          </Link>
+          <Button asChild><Link href={action.href}>{action.label}</Link></Button>
         ) : (
           <Button onClick={action.onClick}>{action.label}</Button>
         )

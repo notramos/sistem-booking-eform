@@ -53,13 +53,13 @@ export function AllServicesTable() {
       </div>
 
       <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-wrap items-end gap-3">
+        <CardContent className="p-4 sm:pt-4">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
             <Select
               label="Status"
               value={status}
               onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-              className="w-48"
+              className="w-full"
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>{s.label}</option>
@@ -69,7 +69,7 @@ export function AllServicesTable() {
               label="Jenis Pelayanan"
               value={serviceType}
               onChange={(e) => { setServiceType(e.target.value); setPage(1); }}
-              className="w-64"
+              className="w-full"
             >
               <option value="">Semua Jenis</option>
               {SERVICE_TYPES.map((t) => (

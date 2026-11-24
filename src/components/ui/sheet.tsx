@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { forwardRef, useEffect, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface SheetProps {
@@ -13,7 +13,8 @@ interface SheetProps {
    * `responsive` — menempel di bawah layar saat di HP (lebih mudah dijangkau
    * jempol), berubah jadi panel kanan mulai breakpoint `sm`.
    */
-  side?: 'right' | 'responsive';
+  side?: 'left' | 'right' | 'responsive' | 'full';
+  label?: string;
 }
 
 /**
@@ -21,26 +22,61 @@ interface SheetProps {
  * menutupi/menggelapkan seluruh layar seperti Dialog — overlay-nya tipis, cuma
  * untuk menangkap klik-di-luar-untuk-tutup.
  */
-export function Sheet({ open, onOpenChange, children, side = 'right' }: SheetProps) {
+export function Sheet({ open, onOpenChange, children, side = 'right', label = 'Panel' }: SheetProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
   // Tutup dengan Escape + kunci scroll halaman di belakang selama panel terbuka.
   useEffect(() => {
     if (!open) return;
 
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onOpenChange(false);
+      if (e.key === 'Escape') {
+        onOpenChange(false);
+        return;
+      }
+
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (focusable.length === 0) {
+        e.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     const previousOverflow = document.body.style.overflow;
 
     window.addEventListener('keydown', onKeyDown);
     document.body.style.overflow = 'hidden';
+    window.requestAnimationFrame(() => {
+      const autofocusTarget = panelRef.current?.querySelector<HTMLElement>('[data-sheet-autofocus]');
+      (autofocusTarget ?? panelRef.current)?.focus();
+    });
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
     };
   }, [open, onOpenChange]);
 
   const isResponsive = side === 'responsive';
+  const isFull = side === 'full';
+  const isLeft = side === 'left';
 
   return (
     <div
@@ -51,15 +87,30 @@ export function Sheet({ open, onOpenChange, children, side = 'right' }: SheetPro
         <div className="fixed inset-0 bg-black/10" onClick={() => onOpenChange(false)} />
       )}
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-label={label}
+        aria-hidden={!open}
+        inert={!open}
+        tabIndex={-1}
         className={cn(
-          'fixed z-50 bg-background shadow-lg transition-transform duration-300 ease-in-out',
-          isResponsive
+          'fixed z-50 bg-background shadow-lg transition-transform duration-200 ease-out focus:outline-none motion-reduce:transition-none',
+          isFull
+            ? [
+                'inset-0 h-[100dvh] w-full',
+                open ? 'translate-y-0' : 'translate-y-full',
+              ]
+            : isResponsive
             ? [
                 'inset-x-0 bottom-0 h-[85vh] rounded-t-xl border-t',
                 'sm:left-auto sm:top-0 sm:h-full sm:w-full sm:max-w-md sm:rounded-none sm:border-t-0 sm:border-l',
                 open ? 'translate-y-0 sm:translate-x-0' : 'translate-y-full sm:translate-x-full sm:translate-y-0',
+              ]
+            : isLeft
+            ? [
+                'left-0 top-0 h-full w-[min(20rem,86vw)] border-r',
+                open ? 'translate-x-0' : '-translate-x-full',
               ]
             : [
                 'right-0 top-0 h-full w-full max-w-md border-l',

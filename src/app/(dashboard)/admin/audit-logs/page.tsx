@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { formatDate, formatTime } from '@/lib/utils';
 import { XCircle } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 interface AuditLog {
   id: string;
@@ -56,7 +57,6 @@ const actionBadge: Record<string, 'success' | 'destructive' | 'warning' | 'info'
 };
 
 export default function AdminAuditLogsPage() {
-  const now = new Date();
   const [action, setAction] = useState('');
   const [entityType, setEntityType] = useState('');
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
@@ -80,20 +80,17 @@ export default function AdminAuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Audit Logs</h1>
-        <p className="text-muted-foreground mt-1">Riwayat aktivitas perubahan data sistem</p>
-      </div>
+      <PageHeader context="Administrasi sistem" title="Jejak audit" description="Telusuri perubahan data berdasarkan pelaku, tindakan, objek, dan waktu." />
 
       <Card>
-        <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Select value={action} onChange={(e) => setAction(e.target.value)}>
+        <CardContent className="p-4 sm:p-5 sm:pt-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+            <Select label="Tindakan" value={action} onChange={(e) => setAction(e.target.value)}>
               {actionOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </Select>
-            <Select value={entityType} onChange={(e) => setEntityType(e.target.value)}>
+            <Select label="Jenis data" value={entityType} onChange={(e) => setEntityType(e.target.value)}>
               {entityOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}

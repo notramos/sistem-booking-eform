@@ -6,14 +6,16 @@ import { useCongregationServices } from '@/hooks/useCongregationServices';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Pagination } from '@/components/ui/pagination';
 import { formatDate, getStatusColor, getStatusLabel } from '@/lib/utils';
 import { SERVICE_TYPES, getServiceDisplayLabel } from '@/lib/service-types';
 import { canRequestService } from '@/lib/service-access';
 import { CalendarDays, Heart, User, CalendarPlus, MessagesSquare, ArrowRight, LockKeyhole, FlaskConical } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 const SERVICE_ICONS = {
   intensi_misa: Heart,
@@ -29,9 +31,11 @@ export default function LayananUmatPage() {
   const [view, setView] = useState<'services' | 'requests'>('services');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
-  const { data, isLoading } = useCongregationServices({ status: statusFilter || undefined, page });
+  const { data, isLoading, isError, refetch } = useCongregationServices({ status: statusFilter || undefined, page });
   const services = data?.data ?? [];
   const meta = data?.meta;
+  const availableServiceTypes = SERVICE_TYPES.filter((serviceType) => canRequestService(roles, serviceType.value));
+  const unavailableServiceTypes = SERVICE_TYPES.filter((serviceType) => !canRequestService(roles, serviceType.value));
 
   const handleStatusFilter = (value: string) => {
     setStatusFilter(value);
@@ -47,18 +51,11 @@ export default function LayananUmatPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">
-            {isStaff ? 'Semua Permohonan Pelayanan' : 'Pelayanan Umat Saya'}
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            {isStaff
-              ? 'Kelola permohonan pelayanan umat dari jemaat'
-              : 'Riwayat permohonan pelayanan umat Anda'}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        context="Pelayanan paroki"
+        title={isStaff ? 'Pelayanan umat' : 'Pelayanan untuk Anda'}
+        description={isStaff ? 'Kelola permohonan pelayanan umat dan kebutuhan tindak lanjutnya.' : 'Pilih pelayanan yang dibutuhkan atau pantau permohonan yang sudah diajukan.'}
+      />
 
       <SegmentedControl
         options={[
@@ -69,47 +66,41 @@ export default function LayananUmatPage() {
         onChange={(value) => setView(value as 'services' | 'requests')}
       />
 
-      {view === 'services' && <section className="space-y-2">
+      {view === 'services' && <section className="space-y-6">
         <div>
-          <h2 className="text-base font-semibold text-foreground sm:text-lg">Pelayanan Umat</h2>
-          <p className="text-xs text-muted-foreground sm:text-sm">Pilih layanan yang tersedia.</p>
+          <h2 className="text-base font-semibold text-foreground sm:text-lg">Layanan tersedia</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">Pilih layanan untuk melihat persyaratan dan mengisi permohonan.</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {SERVICE_TYPES.map((serviceType) => {
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {availableServiceTypes.map((serviceType) => {
             const Icon = SERVICE_ICONS[serviceType.value as keyof typeof SERVICE_ICONS] ?? Heart;
-            const isEnabled = canRequestService(roles, serviceType.value);
-            const roleRestricted = ['permohonan_misa', 'sakramen_minyak_suci'].includes(serviceType.value) && !isEnabled;
             const content = (
-              <Card className={isEnabled
-                ? 'border-primary/30 transition-all hover:border-primary hover:shadow-md'
-                : 'border-dashed opacity-70'}
-              >
-                <CardContent className="flex min-h-[112px] flex-col items-center justify-center gap-2 p-2.5 text-center sm:min-h-[132px] sm:gap-2.5 sm:p-4">
-                  <div className={`rounded-lg p-2 ${isEnabled ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
-                    <Icon className="h-5 w-5" />
+              <Card className="h-full border-primary/25 transition-colors hover:border-primary">
+                <CardContent className="flex h-full items-center gap-4 p-4 sm:p-5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden /></span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold leading-tight text-foreground">{serviceType.label}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">Lihat persyaratan dan ajukan permohonan.</p>
                   </div>
-                  <div className="w-full min-w-0">
-                    <div className="flex items-center justify-center gap-1">
-                      <h3 className="line-clamp-2 text-xs font-semibold leading-tight text-foreground sm:text-sm">{serviceType.label}</h3>
-                      {isEnabled ? <ArrowRight className="h-4 w-4 shrink-0 text-primary" /> : <LockKeyhole className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                    </div>
-                    <Badge variant={isEnabled ? 'default' : 'secondary'} className="mt-1 text-[10px] leading-4 sm:mt-2 sm:text-xs">
-                      {isEnabled ? 'Tersedia' : roleRestricted ? 'Khusus Ketua Lingkungan' : 'Segera Hadir'}
-                    </Badge>
-                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-primary" aria-hidden />
                 </CardContent>
               </Card>
             );
-
-            return isEnabled ? (
-              <Link key={serviceType.value} href={`/layanan-umat/new?type=${serviceType.value}`} className="block">
-                {content}
-              </Link>
-            ) : (
-              <div key={serviceType.value} aria-disabled="true">{content}</div>
-            );
+            return <Link key={serviceType.value} href={`/layanan-umat/new?type=${serviceType.value}`} className="block">{content}</Link>;
           })}
         </div>
+
+        {unavailableServiceTypes.length > 0 && (
+          <div className="border-t pt-5">
+            <div className="mb-3 flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-sm font-semibold text-foreground">Layanan terbatas atau belum tersedia</h2></div>
+            <ul className="divide-y rounded-lg border bg-card">
+              {unavailableServiceTypes.map((serviceType) => {
+                const roleRestricted = ['permohonan_misa', 'sakramen_minyak_suci'].includes(serviceType.value);
+                return <li key={serviceType.value} className="flex items-center justify-between gap-3 px-4 py-3 text-sm"><span className="font-medium text-foreground">{serviceType.label}</span><span className="text-right text-xs text-muted-foreground">{roleRestricted ? 'Khusus Ketua Lingkungan' : 'Segera hadir'}</span></li>;
+              })}
+            </ul>
+          </div>
+        )}
       </section>}
 
       {view === 'requests' && <section className="space-y-3">
@@ -125,7 +116,11 @@ export default function LayananUmatPage() {
         <SegmentedControl options={statuses} value={statusFilter} onChange={handleStatusFilter} />
 
         {isLoading ? (
-          <Spinner size="lg" center label="Memuat permohonan..." />
+          <div className="space-y-3" role="status" aria-label="Memuat permohonan">
+            {Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-28 rounded-lg" />)}
+          </div>
+        ) : isError && !data ? (
+          <Card><CardContent><ErrorState title="Permohonan gagal dimuat" message="Periksa koneksi Anda dan coba lagi." onRetry={() => void refetch()} /></CardContent></Card>
         ) : services.length === 0 ? (
           <EmptyState
             icon={Heart}
@@ -137,7 +132,7 @@ export default function LayananUmatPage() {
             {services.map((service) => {
               return (
                 <Link key={service.id} href={`/layanan-umat/${service.id}`}>
-                  <Card className="cursor-pointer transition-all hover:border-primary/50 hover:shadow-md">
+                  <Card className="cursor-pointer transition-colors hover:border-primary/50">
                     <CardContent className="p-4 sm:p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">

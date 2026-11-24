@@ -1,22 +1,23 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
-import { useWilayah } from '@/hooks/useParish';
-import { useRegisterStart, useRegisterVerify, useRegisterComplete } from '@/hooks/useRegister';
+import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
+import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
-import Link from 'next/link';
-import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { useWilayah } from '@/hooks/useParish';
+import { useRegisterComplete, useRegisterStart, useRegisterVerify } from '@/hooks/useRegister';
+import { cn } from '@/lib/utils';
 
 const phoneSchema = z.object({
-  phone: z.string().regex(/^(\+62|62|0)8[1-9][0-9]{6,10}$/, 'Format nomor WhatsApp tidak valid. Gunakan format 08xxx atau +62xxx.'),
+  phone: z.string().regex(/^(\+62|62|0)8[1-9][0-9]{6,10}$/, 'Gunakan format nomor WhatsApp 08xxx atau +62xxx.'),
 });
 type PhoneForm = z.infer<typeof phoneSchema>;
 
@@ -40,60 +41,76 @@ const profileSchema = z.object({
 type ProfileForm = z.infer<typeof profileSchema>;
 
 const RESEND_COOLDOWN_SECONDS = 30;
+const STEPS = ['Nomor WhatsApp', 'Verifikasi', 'Profil'] as const;
+
+function RegistrationProgress({ step }: { step: 1 | 2 | 3 }) {
+  return (
+    <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Tahapan pendaftaran">
+      {STEPS.map((label, index) => {
+        const stepNumber = index + 1;
+        const isComplete = stepNumber < step;
+        const isCurrent = stepNumber === step;
+        return (
+          <li key={label} className="min-w-0" aria-current={isCurrent ? 'step' : undefined}>
+            <div className={cn('mb-2 h-1 rounded-full', stepNumber <= step ? 'bg-primary' : 'bg-muted')} />
+            <span className={cn('flex items-center gap-1.5 text-xs font-semibold', isCurrent ? 'text-foreground' : 'text-muted-foreground')}>
+              <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px]', stepNumber <= step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+                {isComplete ? <Check className="h-3 w-3" aria-hidden /> : stepNumber}
+              </span>
+              <span className="truncate">{label}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function FormAlert({ message }: { message?: string }) {
+  if (!message) return null;
+  return <div className="rounded-md border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive" role="alert">{message}</div>;
+}
 
 export default function RegisterPage() {
   const router = useRouter();
   const { refreshUser } = useAuth();
   const { data: wilayahList } = useWilayah();
-
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [phone, setPhone] = useState('');
   const [verificationToken, setVerificationToken] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-
   const registerStart = useRegisterStart();
   const registerVerify = useRegisterVerify();
   const registerComplete = useRegisterComplete();
-
   const phoneForm = useForm<PhoneForm>({ resolver: zodResolver(phoneSchema) });
   const codeForm = useForm<CodeForm>({ resolver: zodResolver(codeSchema) });
   const profileForm = useForm<ProfileForm>({ resolver: zodResolver(profileSchema) });
+  const watchedWilayahId = useWatch({ control: profileForm.control, name: 'wilayahId' });
 
-  const watchedWilayahId = profileForm.watch('wilayahId');
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
   const lingkunganOptions = useMemo(() => {
-    const wilayah = wilayahList?.find((w) => w.id === watchedWilayahId);
-    // Daftar ini sudah tersaring per wilayah, jadi area cuma ditampilkan bila
-    // memang menambah informasi (mis. "St. Alfonsus 2 — Alindra"), bukan saat
-    // area-nya sekadar mengulang nama wilayah yang barusan dipilih.
-    return (wilayah?.lingkungan ?? []).map((l) => ({
-      id: l.id,
-      label: l.area && l.area !== wilayah?.name ? `${l.name} — ${l.area}` : l.name,
+    const wilayah = wilayahList?.find((item) => item.id === watchedWilayahId);
+    return (wilayah?.lingkungan ?? []).map((item) => ({
+      id: item.id,
+      label: item.area && item.area !== wilayah?.name ? `${item.name} - ${item.area}` : item.name,
     }));
   }, [wilayahList, watchedWilayahId]);
-
-  const startCooldown = () => {
-    setResendCooldown(RESEND_COOLDOWN_SECONDS);
-    const interval = setInterval(() => {
-      setResendCooldown((s) => {
-        if (s <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-  };
 
   const onSubmitPhone = async (data: PhoneForm) => {
     try {
       await registerStart.mutateAsync(data.phone);
       setPhone(data.phone);
-      startCooldown();
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
       setStep(2);
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      phoneForm.setError('root', { message: e?.message || 'Gagal mengirim kode verifikasi' });
+    } catch (requestError: unknown) {
+      const response = requestError as { message?: string };
+      phoneForm.setError('root', { message: response?.message || 'Kode verifikasi belum dapat dikirim.' });
     }
   };
 
@@ -101,20 +118,20 @@ export default function RegisterPage() {
     if (resendCooldown > 0) return;
     try {
       await registerStart.mutateAsync(phone);
-      startCooldown();
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch {
-      // toast sudah ditampilkan oleh hook
+      // Hook menampilkan pesan kegagalan dari API.
     }
   };
 
   const onSubmitCode = async (data: CodeForm) => {
     try {
-      const res = await registerVerify.mutateAsync({ phone, code: data.code });
-      setVerificationToken(res.data.data.verification_token);
+      const response = await registerVerify.mutateAsync({ phone, code: data.code });
+      setVerificationToken(response.data.data.verification_token);
       setStep(3);
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      codeForm.setError('root', { message: e?.message || 'Kode verifikasi salah' });
+    } catch (requestError: unknown) {
+      const response = requestError as { message?: string };
+      codeForm.setError('root', { message: response?.message || 'Kode verifikasi tidak sesuai.' });
     }
   };
 
@@ -132,229 +149,82 @@ export default function RegisterPage() {
         parish: data.parish || undefined,
       });
       await refreshUser();
-      router.push('/booking/calendar');
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      profileForm.setError('root', { message: e?.message || 'Gagal menyelesaikan registrasi' });
+      router.push('/dashboard');
+    } catch (requestError: unknown) {
+      const response = requestError as { message?: string };
+      profileForm.setError('root', { message: response?.message || 'Pendaftaran belum dapat diselesaikan.' });
     }
   };
 
+  const title = step === 1 ? 'Buat akun AlbertusKU' : step === 2 ? 'Verifikasi WhatsApp' : 'Lengkapi profil';
+  const description = step === 1
+    ? 'Mulai dengan nomor WhatsApp aktif untuk menerima kode verifikasi.'
+    : step === 2
+      ? `Masukkan kode 6 digit yang dikirim ke ${phone}.`
+      : 'Lengkapi identitas akun dan data keanggotaan paroki Anda.';
+
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-[#f6f4ef] px-4 py-8 md:px-6 md:py-6">
-      <div className="absolute inset-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/img/altar-bg.jpg"
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover md:hidden"
-        />
-        <div className="absolute inset-0 bg-slate-900/60 md:hidden" />
-      </div>
+    <AuthLayout
+      title={title}
+      description={description}
+      sideTitle="Satu akun untuk pelayanan paroki."
+      sideDescription="Daftar dengan nomor WhatsApp, verifikasi akun, lalu akses peminjaman ruangan dan pelayanan umat."
+      footer={<>Sudah punya akun? <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline">Masuk</Link></>}
+    >
+      <RegistrationProgress step={step} />
 
-      <div className="relative z-10 grid w-full max-w-5xl items-center md:grid-cols-[0.82fr_1.18fr] md:overflow-hidden md:rounded-3xl md:bg-white md:shadow-xl">
-        <section className="relative hidden min-h-[720px] self-stretch overflow-hidden bg-[#303a35] md:block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/img/altar-bg.jpg" alt="Interior Gereja Santo Albertus Agung" className="absolute inset-0 h-full w-full object-cover opacity-55 saturate-[0.65]" />
-          <div className="absolute inset-0 bg-gradient-to-br from-[#25312d]/90 via-[#303a35]/75 to-[#252b28]/90" />
-          <div className="absolute inset-y-0 left-0 w-1 bg-[#c7a96b]/80" />
-          <div className="relative flex h-full flex-col justify-between p-10 text-white">
-            <div className="flex items-center gap-3">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/img/albertus-logo.png" alt="Logo AlbertusKU" className="h-full w-full object-contain" />
-              </div>
-              <div><p className="text-xl font-bold tracking-tight">AlbertusKU</p><p className="text-sm text-white/70">Gereja Santo Albertus Agung</p></div>
-            </div>
-            <div>
-              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#ddc58f]">Bergabung dengan kami</p>
-              <h2 className="max-w-xs text-4xl font-semibold leading-tight tracking-tight">Satu akun untuk pelayanan paroki.</h2>
-              <div className="mt-5 h-px w-12 bg-[#c7a96b]" />
-              <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/80">Daftar dengan nomor WhatsApp, verifikasi akun, lalu lengkapi data keanggotaan Anda.</p>
-            </div>
-            <p className="text-xs text-white/50">&copy; {new Date().getFullYear()} Gereja Santo Albertus Agung</p>
+      {step === 1 && (
+        <form onSubmit={phoneForm.handleSubmit(onSubmitPhone)} className="space-y-5" noValidate>
+          <FormAlert message={phoneForm.formState.errors.root?.message} />
+          <Input label="Nomor WhatsApp" type="tel" inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" error={phoneForm.formState.errors.phone?.message} {...phoneForm.register('phone')} />
+          <Button type="submit" loading={registerStart.isPending} size="lg" className="w-full">Kirim kode verifikasi</Button>
+        </form>
+      )}
+
+      {step === 2 && (
+        <form onSubmit={codeForm.handleSubmit(onSubmitCode)} className="space-y-5" noValidate>
+          <FormAlert message={codeForm.formState.errors.root?.message} />
+          <Input label="Kode verifikasi" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" error={codeForm.formState.errors.code?.message} {...codeForm.register('code')} />
+          <Button type="submit" loading={registerVerify.isPending} size="lg" className="w-full">Verifikasi nomor</Button>
+          <div className="grid gap-1 text-sm">
+            <button type="button" onClick={handleResend} disabled={resendCooldown > 0 || registerStart.isPending} className="min-h-10 rounded-md font-semibold text-primary hover:bg-accent disabled:cursor-not-allowed disabled:text-muted-foreground">
+              {resendCooldown > 0 ? `Kirim ulang dalam ${resendCooldown} detik` : 'Kirim ulang kode'}
+            </button>
+            <button type="button" onClick={() => setStep(1)} className="flex min-h-10 items-center justify-center gap-2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+              <ArrowLeft aria-hidden /> Ganti nomor WhatsApp
+            </button>
           </div>
-        </section>
+        </form>
+      )}
 
-      <div className="relative z-10 mx-auto w-full max-w-md md:max-w-[30rem] md:px-10 md:py-9">
-        <div className="mb-6 text-center md:hidden">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-white rounded-2xl mb-4 shadow-lg p-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/albertus-logo.png" alt="Logo Paroki Santo Albertus Agung" className="w-full h-full object-contain" />
+      {step === 3 && (
+        <form onSubmit={profileForm.handleSubmit(onSubmitProfile)} className="space-y-5" noValidate>
+          <FormAlert message={profileForm.formState.errors.root?.message} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Input label="Email" type="email" autoComplete="email" placeholder="nama@email.com" error={profileForm.formState.errors.email?.message} {...profileForm.register('email')} />
+            <Input label="Nama lengkap" autoComplete="name" placeholder="Nama Anda" error={profileForm.formState.errors.name?.message} {...profileForm.register('name')} />
           </div>
-          <h1 className="text-2xl font-bold text-white drop-shadow">AlbertusKU</h1>
-          <p className="text-white/80 mt-1 drop-shadow">Daftar Akun Jemaat</p>
-        </div>
-
-        <div className="mb-6 hidden text-center md:block">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#526158]">Pendaftaran umat</p>
-          <p className="mt-2 text-sm text-muted-foreground">Buat akun AlbertusKU dalam tiga langkah.</p>
-        </div>
-
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-center">
-              {step === 1 && 'Daftar dengan Nomor WhatsApp'}
-              {step === 2 && 'Verifikasi WhatsApp'}
-              {step === 3 && 'Lengkapi Profil'}
-            </CardTitle>
-            <CardDescription className="text-center">
-              {step === 1 && 'Masukkan nomor WhatsApp Anda untuk memulai pendaftaran'}
-              {step === 2 && `Kode verifikasi telah dikirim ke WhatsApp ${phone}`}
-              {step === 3 && 'Isi data diri untuk menyelesaikan pendaftaran'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {step === 1 && (
-              <form onSubmit={phoneForm.handleSubmit(onSubmitPhone)} className="space-y-4">
-                {phoneForm.formState.errors.root && (
-                  <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg text-sm">
-                    {phoneForm.formState.errors.root.message}
-                  </div>
-                )}
-                <div>
-                  <Input id="phone" label="Nomor WhatsApp" type="tel" placeholder="08xxxxxxxxxx" {...phoneForm.register('phone')} />
-                  {phoneForm.formState.errors.phone && (
-                    <p className="text-destructive text-xs mt-1">{phoneForm.formState.errors.phone.message}</p>
-                  )}
-                </div>
-                <Button type="submit" loading={registerStart.isPending} className="w-full md:bg-[#34443d] md:text-white md:hover:bg-[#293831]">
-                  Kirim Kode Verifikasi
-                </Button>
-              </form>
-            )}
-
-            {step === 2 && (
-              <form onSubmit={codeForm.handleSubmit(onSubmitCode)} className="space-y-4">
-                {codeForm.formState.errors.root && (
-                  <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg text-sm">
-                    {codeForm.formState.errors.root.message}
-                  </div>
-                )}
-                <div>
-                  <Input
-                    id="code"
-                    label="Kode Verifikasi (6 digit)"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="123456"
-                    {...codeForm.register('code')}
-                  />
-                  {codeForm.formState.errors.code && (
-                    <p className="text-destructive text-xs mt-1">{codeForm.formState.errors.code.message}</p>
-                  )}
-                </div>
-                <Button type="submit" loading={registerVerify.isPending} className="w-full md:bg-[#34443d] md:text-white md:hover:bg-[#293831]">
-                  Verifikasi
-                </Button>
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resendCooldown > 0 || registerStart.isPending}
-                  className="w-full text-center text-sm text-primary hover:underline disabled:text-muted-foreground disabled:no-underline disabled:cursor-not-allowed"
-                >
-                  {resendCooldown > 0 ? `Kirim ulang kode (${resendCooldown}s)` : 'Kirim ulang kode'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="w-full flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Ganti nomor
-                </button>
-              </form>
-            )}
-
-            {step === 3 && (
-              <form onSubmit={profileForm.handleSubmit(onSubmitProfile)} className="space-y-4">
-                {profileForm.formState.errors.root && (
-                  <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-lg text-sm">
-                    {profileForm.formState.errors.root.message}
-                  </div>
-                )}
-                <div>
-                  <Input id="email" label="Email" type="email" placeholder="nama@email.com" {...profileForm.register('email')} />
-                  {profileForm.formState.errors.email && (
-                    <p className="text-destructive text-xs mt-1">{profileForm.formState.errors.email.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <Input id="name" label="Nama Lengkap" placeholder="Nama Anda" {...profileForm.register('name')} />
-                  {profileForm.formState.errors.name && (
-                    <p className="text-destructive text-xs mt-1">{profileForm.formState.errors.name.message}</p>
-                  )}
-                </div>
-
-                <div className="relative">
-                  <Input
-                    id="password"
-                    label="Password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Minimal 8 karakter"
-                    {...profileForm.register('password')}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-[34px] text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                  {profileForm.formState.errors.password && (
-                    <p className="text-destructive text-xs mt-1">{profileForm.formState.errors.password.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <Input
-                    id="passwordConfirmation"
-                    label="Konfirmasi Password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Ulangi password"
-                    {...profileForm.register('passwordConfirmation')}
-                  />
-                  {profileForm.formState.errors.passwordConfirmation && (
-                    <p className="text-destructive text-xs mt-1">{profileForm.formState.errors.passwordConfirmation.message}</p>
-                  )}
-                </div>
-
-                <Select label="Wilayah" {...profileForm.register('wilayahId')}
-                  onChange={(e) => {
-                    profileForm.setValue('wilayahId', e.target.value);
-                    profileForm.setValue('lingkunganId', '');
-                  }}
-                >
-                  <option value="">Pilih wilayah</option>
-                  {(wilayahList ?? []).map((w) => (
-                    <option key={w.id} value={w.id}>{w.name}</option>
-                  ))}
-                </Select>
-
-                <Select label="Lingkungan" {...profileForm.register('lingkunganId')} disabled={!watchedWilayahId}>
-                  <option value="">{watchedWilayahId ? 'Pilih lingkungan' : 'Pilih wilayah terlebih dahulu'}</option>
-                  {lingkunganOptions.map((l) => (
-                    <option key={l.id} value={l.id}>{l.label}</option>
-                  ))}
-                </Select>
-
-                <Input id="parish" label="Paroki (opsional)" placeholder="Contoh: Paroki Santo Albertus Agung" {...profileForm.register('parish')} />
-
-                <Button type="submit" loading={registerComplete.isPending} className="w-full md:bg-[#34443d] md:text-white md:hover:bg-[#293831]">
-                  Selesaikan Pendaftaran
-                </Button>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-
-        <p className="mt-6 text-center text-sm text-white/80 drop-shadow md:text-muted-foreground md:drop-shadow-none">
-          Sudah punya akun?{' '}
-          <Link href="/login" className="font-medium text-white hover:underline md:text-[#526158]">
-            Masuk
-          </Link>
-        </p>
-      </div>
-      </div>
-    </main>
+          <div className="relative">
+            <Input label="Password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Minimal 8 karakter" className="pr-12" error={profileForm.formState.errors.password?.message} {...profileForm.register('password')} />
+            <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="absolute right-1.5 top-7 flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'} aria-pressed={showPassword}>
+              {showPassword ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            </button>
+          </div>
+          <Input label="Konfirmasi password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Ulangi password" error={profileForm.formState.errors.passwordConfirmation?.message} {...profileForm.register('passwordConfirmation')} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Select label="Wilayah" error={profileForm.formState.errors.wilayahId?.message} {...profileForm.register('wilayahId')} onChange={(event) => { profileForm.setValue('wilayahId', event.target.value); profileForm.setValue('lingkunganId', ''); }}>
+              <option value="">Pilih wilayah</option>
+              {(wilayahList ?? []).map((wilayah) => <option key={wilayah.id} value={wilayah.id}>{wilayah.name}</option>)}
+            </Select>
+            <Select label="Lingkungan" error={profileForm.formState.errors.lingkunganId?.message} {...profileForm.register('lingkunganId')} disabled={!watchedWilayahId}>
+              <option value="">{watchedWilayahId ? 'Pilih lingkungan' : 'Pilih wilayah dahulu'}</option>
+              {lingkunganOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </Select>
+          </div>
+          <Input label="Paroki (opsional)" placeholder="Contoh: Paroki Santo Albertus Agung" error={profileForm.formState.errors.parish?.message} {...profileForm.register('parish')} />
+          <Button type="submit" loading={registerComplete.isPending} size="lg" className="w-full">Selesaikan pendaftaran</Button>
+        </form>
+      )}
+    </AuthLayout>
   );
 }

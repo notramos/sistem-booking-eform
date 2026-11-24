@@ -15,6 +15,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { format } from 'date-fns';
 import { formatDate, downloadBlob, getRoomDisplayLabel } from '@/lib/utils';
 import { toast } from 'sonner';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 function ReportError({ onRetry }: { onRetry: () => void }) {
   return (
@@ -351,13 +352,10 @@ export default function AdminReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Laporan</h1>
-        <p className="text-muted-foreground mt-1">Lihat dan ekspor laporan peminjaman ruangan dan Intensi Misa</p>
-      </div>
+      <PageHeader context="Analisis operasional" title="Laporan" description="Tinjau dan ekspor data peminjaman ruangan serta Intensi Misa." />
 
       {tab !== 'intensi_misa' && <Card>
-        <CardContent className="p-4">
+        <CardContent className="p-4 sm:pt-4">
           <div className="flex flex-wrap items-end gap-4">
             <DatePicker
               label="Tanggal Mulai"

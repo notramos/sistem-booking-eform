@@ -39,7 +39,11 @@ const INTENSI_SUMMARY_KEYS = new Set([
 function formatValue(raw: unknown, type?: string): string | null {
   if (raw == null || raw === '') return null;
   const text = String(raw);
-  if (type === 'date' && !Number.isNaN(new Date(text).getTime())) return formatDate(text, 'long');
+  if (type === 'date') {
+    const dateOnly = text.match(/^\d{4}-\d{2}-\d{2}(?=$|T|\s)/)?.[0];
+    const date = new Date(dateOnly ? `${dateOnly}T00:00:00` : text);
+    if (!Number.isNaN(date.getTime())) return formatDate(date, 'long');
+  }
   return text;
 }
 
@@ -106,26 +110,34 @@ export default function LayananUmatDetailPage() {
   const needsSchedule = ['permohonan_misa', 'konsultasi_romo', 'sakramen_minyak_suci'].includes(service.service_type);
   const hasActions = isStaff && service.status === 'pending';
   const canApproveAfterChecklist = approvalChecks.every(Boolean);
+  const completedChecks = approvalChecks.filter(Boolean).length;
 
   // Dipakai dua kali: card sidebar (desktop) dan action bar melayang (mobile).
   const actionButtons = (
-    <>
-      <Button
-        className="w-full gap-2 text-green-600 border-green-200 hover:bg-green-50 hover:text-green-700"
-        variant="outline"
-        onClick={() => setShowApprove(true)}
-        disabled={!canApproveAfterChecklist}
-      >
-        <CheckCircle2 className="h-4 w-4" /> Setujui
-      </Button>
-      <Button
-        className="w-full gap-2 text-destructive border-destructive/20 hover:bg-destructive/10"
-        variant="outline"
-        onClick={() => setShowReject(true)}
-      >
-        <XCircle className="h-4 w-4" /> Tolak
-      </Button>
-    </>
+    <div className="space-y-3">
+      <div className="rounded-md border bg-muted/40 px-3 py-2.5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="font-semibold text-foreground">Pemeriksaan</span>
+          <span className="font-medium text-foreground" aria-live="polite">{completedChecks} dari {approvalChecks.length} selesai</span>
+        </div>
+        {!canApproveAfterChecklist && (
+          <p className="mt-1 text-muted-foreground">
+            Lengkapi <a href="#checklist-persetujuan" className="font-medium text-primary underline underline-offset-2">checklist pemeriksaan</a> untuk menyetujui.
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button className="min-h-11 w-full gap-2" onClick={() => setShowApprove(true)} disabled={!canApproveAfterChecklist}>
+          <CheckCircle2 className="h-4 w-4" aria-hidden /> Setujui
+        </Button>
+        <Button variant="outline" className="min-h-11 w-full gap-2 border-destructive/25 text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" onClick={() => setShowReject(true)}>
+          <XCircle className="h-4 w-4" aria-hidden /> Tolak
+        </Button>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {needsSchedule ? 'Jadwal dan tempat pelayanan akan diisi saat persetujuan.' : 'Periksa detail permohonan sebelum mengambil keputusan.'}
+      </p>
+    </div>
   );
 
   // Nama field di config sebagian sudah mengandung prefix `dynamic_fields.`,
@@ -163,7 +175,10 @@ export default function LayananUmatDetailPage() {
     ...Object.entries(service.dynamic_fields ?? {}).filter(
       ([k, v]) => !shownKeys.has(k) && v != null && v !== ''
     ),
-  ].map(([k, v]) => ({ label: getServiceFieldLabel(service.service_type, k), value: formatValue(v) }));
+  ].map(([k, v]) => ({
+    label: k === 'service_date' ? 'Tanggal Pelayanan' : getServiceFieldLabel(service.service_type, k),
+    value: formatValue(v, k === 'service_date' ? 'date' : undefined),
+  }));
 
   const detailGroups: DetailGroup[] = leftovers.length > 0
     ? [...configGroups, { title: 'Informasi Lain', fields: leftovers }]
@@ -223,7 +238,7 @@ export default function LayananUmatDetailPage() {
   };
 
   return (
-    <div className={cn('space-y-4 sm:space-y-6', hasActions && 'pb-24 lg:pb-0')}>
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
         <Link
@@ -305,7 +320,7 @@ export default function LayananUmatDetailPage() {
       {needsSchedule && service.status === 'approved' && service.service_date && (
         <Card><CardHeader><CardTitle className="text-base">Jadwal yang Dikonfirmasi</CardTitle></CardHeader>
           <CardContent className="grid gap-3 text-sm sm:grid-cols-3">
-            <div><span className="text-muted-foreground">Tanggal</span><p className="font-medium">{formatDate(service.service_date, 'long')}</p></div>
+            <div><span className="text-muted-foreground">Tanggal</span><p className="font-medium">{formatValue(service.service_date, 'date')}</p></div>
             <div><span className="text-muted-foreground">Jam</span><p className="font-medium">{String(service.dynamic_fields?.confirmed_time || '-')}</p></div>
             <div><span className="text-muted-foreground">Tempat</span><p className="font-medium">{String(service.dynamic_fields?.confirmed_place || '-')}</p></div>
           </CardContent></Card>
@@ -317,15 +332,17 @@ export default function LayananUmatDetailPage() {
       </Card>
 
       {hasActions && (
-        <ApprovalChecklist
-          items={[
-            'Data pemohon sudah diperiksa.',
-            'Tanggal dan jadwal pelayanan sudah sesuai.',
-            'Isi permohonan sudah dibaca dan cukup jelas.',
-          ]}
-          checked={approvalChecks}
-          onChange={(index, value) => setApprovalChecks((current) => current.map((item, i) => i === index ? value : item))}
-        />
+        <div id="checklist-persetujuan" className="scroll-mt-24">
+          <ApprovalChecklist
+            items={[
+              'Data pemohon sudah diperiksa.',
+              'Tanggal dan jadwal pelayanan sudah sesuai.',
+              'Isi permohonan sudah dibaca dan cukup jelas.',
+            ]}
+            checked={approvalChecks}
+            onChange={(index, value) => setApprovalChecks((current) => current.map((item, i) => i === index ? value : item))}
+          />
+        </div>
       )}
 
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
@@ -378,10 +395,11 @@ export default function LayananUmatDetailPage() {
 
         {/* Sidebar aksi (desktop) — di mobile digantikan action bar melayang di bawah. */}
         {hasActions && (
-          <div className="hidden lg:block lg:sticky lg:top-6 lg:self-start">
+          <div className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
             <Card>
               <CardHeader className="p-4 sm:p-6">
-                <CardTitle className="text-base">Aksi</CardTitle>
+                <CardTitle className="text-base">Keputusan permohonan</CardTitle>
+                <p className="text-sm text-muted-foreground">Periksa detail sebelum mengambil keputusan.</p>
               </CardHeader>
               <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">{actionButtons}</CardContent>
             </Card>
@@ -392,8 +410,8 @@ export default function LayananUmatDetailPage() {
       {/* Action bar mobile — supaya staf tidak perlu scroll melewati seluruh detail
           & riwayat hanya untuk menyetujui/menolak. */}
       {hasActions && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
-          <div className="mx-auto grid max-w-lg grid-cols-2 gap-2 [&>*]:w-full">{actionButtons}</div>
+        <div className="sticky bottom-0 z-40 max-h-[60dvh] overflow-y-auto border-t bg-background px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] lg:hidden">
+          <div className="mx-auto max-w-lg">{actionButtons}</div>
         </div>
       )}
 
@@ -411,8 +429,7 @@ export default function LayananUmatDetailPage() {
               <Input label="Tempat" value={finalPlace} onChange={(event) => setFinalPlace(event.target.value)} placeholder="Gereja, rumah, atau lokasi lain" />
               <p className="text-xs text-muted-foreground">Pemohon akan menerima jadwal ini pada notifikasi persetujuan.</p>
             </div>}
-            <label className="text-sm font-medium text-foreground mb-1 block">Catatan (opsional)</label>
-            <Textarea rows={2} placeholder="Tambahkan catatan..." value={approveNotes} onChange={(e) => setApproveNotes(e.target.value)} />
+            <Textarea id="service-approve-notes" label="Catatan (opsional)" rows={2} placeholder="Tambahkan catatan..." value={approveNotes} onChange={(e) => setApproveNotes(e.target.value)} />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setShowApprove(false); setApproveNotes(''); }}>Batal</Button>
@@ -430,8 +447,7 @@ export default function LayananUmatDetailPage() {
             <DialogDescription>Masukkan alasan penolakan. Pemohon akan mendapat notifikasi.</DialogDescription>
           </DialogHeader>
           <div className="py-2">
-            <label className="text-sm font-medium text-foreground mb-1 block">Alasan Penolakan *</label>
-            <Textarea rows={3} placeholder="Masukkan alasan penolakan..." value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
+            <Textarea id="service-reject-reason" label="Alasan Penolakan *" required rows={3} placeholder="Masukkan alasan penolakan..." value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setShowReject(false); setRejectReason(''); }}>Batal</Button>

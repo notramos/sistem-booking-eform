@@ -5,7 +5,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { PwaInstallBanner } from '@/components/layout/PwaInstallBanner';
 import { LogoutOverlay } from '@/components/layout/LogoutOverlay';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TataTertibDialog } from '@/components/ui/tata-tertib-dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.push('/login');
+      router.replace('/login');
     }
   }, [user, loading, router]);
 
@@ -38,15 +38,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!loading && !user) return null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background lg:flex">
+      <a
+        href="#main-content"
+        className="fixed left-4 top-3 z-[100] -translate-y-20 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform focus:translate-y-0"
+      >
+        Lewati ke konten utama
+      </a>
       {isLoggingOut && <LogoutOverlay />}
       <TataTertibDialog open={showTataTertib} onAccepted={() => setShowTataTertib(false)} />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="md:pl-64">
-        <Header onMenuClick={() => setSidebarOpen(true)} />
+      <div className="min-w-0 flex-1">
+        <Header menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen(true)} />
         <PwaInstallBanner />
-        <main className="p-4 sm:p-6">
-          {loading ? <Spinner size="lg" center label="Memuat..." /> : children}
+        <main id="main-content" className="mx-auto w-full min-w-0 max-w-[100rem] p-4 sm:p-6 lg:p-8" tabIndex={-1}>
+          {loading ? (
+            <div className="space-y-6" role="status" aria-busy="true" aria-label="Memuat halaman">
+              <div className="space-y-2">
+                <Skeleton className="h-8 w-52" />
+                <Skeleton className="h-4 w-full max-w-md" />
+              </div>
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-72 w-full" />
+            </div>
+          ) : children}
         </main>
       </div>
     </div>

@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Plus, Pencil, Trash2, X, XCircle } from 'lucide-react';
 import type { Room } from '@/types';
 import { getRoomDisplayName } from '@/lib/utils';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function AdminRoomsPage() {
   const [page, setPage] = useState(1);
@@ -93,15 +94,12 @@ export default function AdminRoomsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Kelola Ruangan</h1>
-          <p className="text-muted-foreground mt-1">Manajemen data ruangan gereja</p>
-        </div>
-        <Button onClick={() => { resetForm(); setShowForm(!showForm); }}>
-          <Plus className="w-4 h-4 mr-2" />Tambah Ruangan
-        </Button>
-      </div>
+      <PageHeader
+        context="Administrasi"
+        title="Kelola ruangan"
+        description="Atur identitas, kapasitas, fasilitas, dan status setiap ruangan."
+        actions={<Button onClick={() => { resetForm(); setShowForm(!showForm); }}><Plus aria-hidden /> Tambah ruangan</Button>}
+      />
 
       {showForm && (
         <Card>

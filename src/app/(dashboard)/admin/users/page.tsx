@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { getInitials, getRoleBadgeColor, getRoleLabel } from '@/lib/utils';
 import { Eye, Mail, MapPin, Pencil, Phone, Plus, Search, ShieldCheck, UserCheck, Users, UserX, XCircle } from 'lucide-react';
 import type { User, Wilayah } from '@/types';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 const ROLES = [
   { value: 'umat', label: 'Umat' }, { value: 'ketua_lingkungan', label: 'Ketua Lingkungan' }, { value: 'sekretariat', label: 'Sekretariat' },
@@ -84,7 +85,7 @@ export default function AdminUsersPage() {
   const users = usersData?.data ?? [], activeOnPage = users.filter((item) => item.is_active).length;
 
   return <div className="space-y-5">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold">Kelola User</h1><p className="mt-1 text-muted-foreground">Kelola akun, akses, dan data keanggotaan.</p></div><Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />Tambah User</Button></div>
+    <PageHeader context="Administrasi" title="Kelola pengguna" description="Kelola akun, akses, dan data keanggotaan." actions={<Button onClick={openCreate}><Plus aria-hidden /> Tambah pengguna</Button>} />
     <div className="grid gap-3 sm:grid-cols-3">
       <Card><CardContent className="flex items-center gap-3 p-4"><span className="rounded-xl bg-primary/10 p-2.5 text-primary"><Users className="h-5 w-5" /></span><div><p className="text-xs text-muted-foreground">Total user</p><p className="text-xl font-bold">{usersData?.meta?.total ?? 0}</p></div></CardContent></Card>
       <Card><CardContent className="flex items-center gap-3 p-4"><span className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-600"><UserCheck className="h-5 w-5" /></span><div><p className="text-xs text-muted-foreground">Aktif di halaman ini</p><p className="text-xl font-bold">{activeOnPage}</p></div></CardContent></Card>

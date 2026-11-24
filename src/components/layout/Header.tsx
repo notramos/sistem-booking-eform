@@ -1,14 +1,23 @@
 'use client';
 
-import { useAuth } from '@/hooks/useAuth';
-import { Bell, LogOut, User as UserIcon, ChevronDown, Menu, CheckCheck } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { Bell, CheckCheck, ChevronDown, LogOut, Menu, User as UserIcon } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import {
-  useNotifications, useUnreadNotificationCount, useMarkNotificationRead, useMarkAllNotificationsRead,
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useNotifications,
+  useUnreadNotificationCount,
 } from '@/hooks/useNotifications';
-import { getNotificationMeta, getNotificationTitle, getNotificationDescription, getNotificationHref } from '@/lib/notifications';
-import { getInitials, getRoleLabel, formatRelativeTime } from '@/lib/utils';
+import {
+  getNotificationDescription,
+  getNotificationHref,
+  getNotificationMeta,
+  getNotificationTitle,
+} from '@/lib/notifications';
+import { getPageContext } from '@/lib/navigation';
+import { formatRelativeTime, getInitials, getRoleLabel } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { PushNotificationSettings } from '@/components/notifications/PushNotificationSettings';
@@ -21,16 +30,21 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
+interface HeaderProps {
+  menuOpen?: boolean;
+  onMenuClick?: () => void;
+}
+
+export function Header({ menuOpen = false, onMenuClick }: HeaderProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
-
+  const pathname = usePathname();
+  const page = getPageContext(pathname);
   const { data: unreadData } = useUnreadNotificationCount();
   const { data: recentData } = useNotifications({ per_page: 5 });
-  const recentNotifs = recentData?.data ?? [];
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
-
+  const recentNotifications = recentData?.data ?? [];
   const unreadCount = unreadData?.unread_count ?? 0;
 
   const handleLogout = async () => {
@@ -39,121 +53,151 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-background border-b border-border">
-      <div className="flex items-center justify-between h-16 px-4 sm:px-6 gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          {/* Hamburger button hanya di mobile */}
+    <header className="sticky top-0 z-30 border-b bg-card">
+      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:h-20 lg:px-8">
+        <div className="flex min-w-0 items-center gap-3">
           <button
+            type="button"
             onClick={onMenuClick}
-            className="md:hidden p-2 -ml-2 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            aria-label="Buka menu navigasi"
+            aria-expanded={menuOpen}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="h-5 w-5" aria-hidden />
           </button>
-          <div className="min-w-0 hidden sm:flex items-center gap-2">
-            <span className="text-sm text-muted-foreground truncate">
-              Halo, <span className="font-medium text-foreground">{user?.name?.split(' ')[0] || 'User'}</span>
-            </span>
-            {user?.roles?.[0]?.name && (
-              <Badge variant="secondary" className="text-xs shrink-0">{getRoleLabel(user.roles[0].name)}</Badge>
-            )}
+          <div className="min-w-0">
+            <p className="hidden text-xs font-medium text-muted-foreground sm:block">{page.section}</p>
+            <p className="truncate text-sm font-semibold text-foreground sm:text-base">{page.title}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="mr-1 hidden items-center gap-2 border-r pr-3 md:flex">
+            <span className="max-w-36 truncate text-sm text-muted-foreground">
+              Halo, <span className="font-semibold text-foreground">{user?.name?.split(' ')[0] || 'User'}</span>
+            </span>
+            {user?.roles?.[0]?.name && (
+              <Badge variant="secondary" className="shrink-0 font-medium">
+                {getRoleLabel(user.roles[0].name)}
+              </Badge>
+            )}
+          </div>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'} className="relative p-2.5 text-muted-foreground hover:text-foreground hover:bg-accent rounded-xl transition-colors">
-
-                <Bell className="w-5 h-5" />
+              <button
+                type="button"
+                aria-label={unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'}
+                className="relative flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Bell className="h-5 w-5" aria-hidden />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-destructive text-destructive-foreground text-[10px] rounded-full flex items-center justify-center font-medium">
+                  <span className="absolute right-0.5 top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="fixed left-2 right-2 top-20 z-50 mt-0 w-auto max-h-[calc(100vh-6rem)] overflow-hidden rounded-2xl p-0 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 sm:max-h-none">
-              <div className="flex items-center justify-between bg-muted/30 px-4 py-3 border-b">
-                <div><p className="text-sm font-semibold">Notifikasi</p><p className="text-[11px] text-muted-foreground">Pembaruan terbaru akun Anda</p></div>
+            <DropdownMenuContent
+              align="end"
+              className="fixed left-2 right-2 top-16 z-50 mt-0 w-auto max-h-[calc(100dvh-4.5rem)] overflow-hidden p-0 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96"
+            >
+              <div className="flex items-start justify-between gap-3 border-b bg-muted/35 px-4 py-3">
+                <div>
+                  <p className="text-sm font-semibold">Notifikasi</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Pembaruan terbaru akun Anda</p>
+                </div>
                 {unreadCount > 0 && (
                   <button
+                    type="button"
                     onClick={() => markAllRead.mutate()}
                     disabled={markAllRead.isPending}
-                    className="text-xs text-primary hover:underline flex items-center gap-1"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/8 disabled:opacity-50"
                   >
-                    <CheckCheck className="w-3.5 h-3.5" /> Tandai semua dibaca
+                    <CheckCheck className="h-4 w-4" aria-hidden />
+                    Tandai dibaca
                   </button>
                 )}
               </div>
               <PushNotificationSettings />
               <div className="max-h-80 overflow-y-auto">
-                {recentNotifs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-8">Belum ada notifikasi</p>
+                {recentNotifications.length === 0 ? (
+                  <div className="px-6 py-9 text-center" role="status">
+                    <p className="text-sm font-medium text-foreground">Belum ada notifikasi</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Pembaruan pengajuan akan muncul di sini.</p>
+                  </div>
                 ) : (
-                  recentNotifs.map((n) => {
-                    const meta = getNotificationMeta(n);
+                  recentNotifications.map((notification) => {
+                    const meta = getNotificationMeta(notification);
                     const Icon = meta.icon;
-                    const href = getNotificationHref(n) ?? '/notifications';
+                    const href = getNotificationHref(notification) ?? '/notifications';
                     return (
                       <Link
-                        key={n.id}
+                        key={notification.id}
                         href={href}
-                        onClick={() => !n.read_at && markRead.mutate(n.id)}
-                        className={`block border-b border-border/60 px-4 py-3 hover:bg-accent transition-colors ${!n.read_at ? 'bg-primary/[0.04]' : ''}`}
+                        onClick={() => !notification.read_at && markRead.mutate(notification.id)}
+                        className={`block border-b border-border/65 px-4 py-3 transition-colors hover:bg-accent ${!notification.read_at ? 'bg-primary/[0.035]' : ''}`}
                       >
-                        <div className="flex items-start gap-2.5">
-                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ring-black/5 dark:ring-white/10 ${meta.bg}`}>
-                            <Icon className={`w-3.5 h-3.5 ${meta.tone}`} />
+                        <div className="flex items-start gap-3">
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${meta.bg}`}>
+                            <Icon className={`h-4 w-4 ${meta.tone}`} aria-hidden />
                           </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium">{getNotificationTitle(n)}</p>
-                            {getNotificationDescription(n) && (
-                              <p className="text-xs text-muted-foreground line-clamp-2">{getNotificationDescription(n)}</p>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-foreground">{getNotificationTitle(notification)}</span>
+                            {getNotificationDescription(notification) && (
+                              <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">
+                                {getNotificationDescription(notification)}
+                              </span>
                             )}
-                            <p className="text-xs text-muted-foreground/60 mt-0.5">{formatRelativeTime(n.created_at)}</p>
-                          </div>
-                          {!n.read_at && <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2.5 shrink-0" />}
+                            <span className="mt-1 block text-[11px] text-muted-foreground">
+                              {formatRelativeTime(notification.created_at)}
+                            </span>
+                          </span>
+                          {!notification.read_at && (
+                            <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Belum dibaca" />
+                          )}
                         </div>
                       </Link>
                     );
                   })
                 )}
               </div>
-              <Link
-                href="/notifications"
-                className="block text-center text-sm text-primary hover:underline py-2.5 border-t"
-              >
-                Lihat semua notifikasi
+              <Link href="/notifications" className="block border-t px-4 py-3 text-center text-sm font-semibold text-primary hover:bg-accent">
+                Buka halaman notifikasi
               </Link>
             </DropdownMenuContent>
           </DropdownMenu>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-accent transition-colors">
+              <button
+                type="button"
+                aria-label="Buka menu akun"
+                className="flex min-h-10 items-center gap-1.5 rounded-md p-1 transition-colors hover:bg-accent"
+              >
                 <Avatar className="h-8 w-8">
-                  <AvatarFallback className="bg-primary text-primary-foreground text-sm">
+                  <AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">
                     {getInitials(user?.name || 'U')}
                   </AvatarFallback>
                 </Avatar>
-                <ChevronDown className="w-4 h-4 text-muted-foreground hidden sm:block" />
+                <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" aria-hidden />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuLabel>
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{user?.name}</p>
-                  <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold leading-none">{user?.name}</p>
+                  <p className="break-all text-xs font-normal leading-snug text-muted-foreground">{user?.email}</p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <Link href="/profile">
                 <DropdownMenuItem>
-                  <UserIcon className="w-4 h-4 mr-2" /> Profil
+                  <UserIcon className="h-4 w-4" aria-hidden /> Profil Saya
                 </DropdownMenuItem>
               </Link>
               <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
-                <LogOut className="w-4 h-4 mr-2" /> Keluar
+                <LogOut className="h-4 w-4" aria-hidden /> Keluar
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

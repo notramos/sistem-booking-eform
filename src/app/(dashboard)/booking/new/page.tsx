@@ -27,6 +27,7 @@ import { cn, getMaxBookableDate, getRoomDisplayName } from '@/lib/utils';
 import { CalendarDays, ArrowLeft, ArrowRight, Users, Repeat, CheckCircle2, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { roomsApi } from '@/lib/api/rooms';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 const BOOKING_TYPE_OPTIONS = [
   { value: 'reguler', label: 'Tidak Rutin' },
@@ -439,10 +440,7 @@ export default function NewBookingPage() {
   if (recurringResult) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Booking Rutin Berhasil Diajukan</h1>
-          <p className="text-muted-foreground mt-1">Ringkasan pengajuan jadwal rutin Anda</p>
-        </div>
+        <PageHeader context="Pengajuan selesai" title="Booking rutin berhasil diajukan" description="Periksa ringkasan jadwal yang berhasil dibuat dan tanggal yang perlu ditindaklanjuti." />
         <Card>
           <CardContent className="p-6 space-y-4">
             <div className="flex items-center gap-2 text-sm">
@@ -486,12 +484,11 @@ export default function NewBookingPage() {
         <ArrowLeft className="w-4 h-4" /> {editId ? 'Kembali ke Detail Booking' : 'Kembali ke Kalender'}
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">{editId ? 'Edit Booking' : 'Booking Ruangan'}</h1>
-        <p className="text-muted-foreground mt-1">
-          {editId ? 'Perbarui detail booking Anda.' : 'Isi detail kegiatan, lalu pilih ruangan yang sesuai jumlah peserta'}
-        </p>
-      </div>
+      <PageHeader
+        context={editId ? 'Perbaikan pengajuan' : 'Peminjaman ruangan'}
+        title={editId ? 'Edit booking' : 'Ajukan booking ruangan'}
+        description={editId ? 'Perbarui data yang diminta lalu kirim kembali pengajuan.' : 'Lengkapi kebutuhan kegiatan, pilih ruangan, atur jadwal, lalu periksa sebelum mengajukan.'}
+      />
 
       <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
         {['Detail Kegiatan', 'Pilih Ruangan', 'Atur Jadwal', 'Periksa & Ajukan'].map((label, index) => {

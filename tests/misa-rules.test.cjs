@@ -15,6 +15,14 @@ function loadTs(path) {
 const { computeMisaScheduleOptions } = loadTs('src/lib/service-types.ts');
 const { getMisaDeadline } = loadTs('src/lib/misa-deadline.ts');
 
+test('service fields resolve date types by service key or label', () => {
+  const { getServiceFieldType } = loadTs('src/lib/service-types.ts');
+  assert.equal(getServiceFieldType('baptis_balita', 'birth_date'), 'date');
+  assert.equal(getServiceFieldType('Baptis Balita', 'baptism_date'), 'date');
+  assert.equal(getServiceFieldType('baptis_balita', 'applicant_name'), 'text');
+  assert.equal(getServiceFieldType('baptis_balita', 'unknown_field'), undefined);
+});
+
 test('Sunday correction, Saturday addition, weekdays and first Friday exception', () => {
   const cases = [
     ['2026-09-06', ['06:00', '08:30', '17:30']],

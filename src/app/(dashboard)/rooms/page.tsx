@@ -2,15 +2,16 @@
 
 import { useState } from 'react';
 import { useRooms, useRoomCategories } from '@/hooks/useRooms';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
+import { PageHeader } from '@/components/layout/PageHeader';
 import Link from 'next/link';
-import { Search, MapPin, Users, Building2, RotateCcw } from 'lucide-react';
+import { Search, MapPin, Users, Building2 } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { getRoomDisplayName } from '@/lib/utils';
 
@@ -40,34 +41,39 @@ export default function RoomsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Ruangan</h1>
-        <p className="text-muted-foreground mt-1">
-          {totalRooms != null
-            ? `${totalRooms} ruangan gereja — cari berdasarkan nama, kategori, atau kapasitas`
-            : 'Cari dan lihat ketersediaan ruangan gereja'}
-        </p>
-      </div>
+      <PageHeader
+        context="Peminjaman ruangan"
+        title="Temukan ruangan yang sesuai"
+        description={totalRooms != null
+          ? `${totalRooms} ruangan tersedia untuk ditelusuri berdasarkan kebutuhan dan kapasitas.`
+          : 'Cari dan lihat ketersediaan ruangan gereja'}
+      />
 
       <Card>
-        <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+        <CardHeader className="pb-3 sm:pb-3"><CardTitle className="text-base">Cari dan filter ruangan</CardTitle></CardHeader>
+        <CardContent className="p-4 pt-0 sm:p-5 sm:pt-0">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-end">
+            <div className="min-w-0 space-y-1.5">
+              <label htmlFor="room-search" className="text-sm font-semibold">Nama ruangan</label>
+              <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
+                id="room-search"
+                type="search"
                 placeholder="Cari ruangan..."
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); resetToFirstPage(); }}
                 className="pl-10"
               />
+              </div>
             </div>
-            <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); resetToFirstPage(); }}>
+            <Select label="Kategori" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); resetToFirstPage(); }}>
               <option value="">Semua Kategori</option>
               {categories?.map((cat) => (
                 <option key={cat.id} value={cat.id}>{cat.name}</option>
               ))}
             </Select>
-            <Select value={capacity} onChange={(e) => { setCapacity(e.target.value); resetToFirstPage(); }}>
+            <Select label="Kapasitas minimal" value={capacity} onChange={(e) => { setCapacity(e.target.value); resetToFirstPage(); }}>
               <option value="">Semua Kapasitas</option>
               <option value="10">10+ orang</option>
               <option value="20">20+ orang</option>
@@ -79,7 +85,9 @@ export default function RoomsPage() {
       </Card>
 
       {isLoading ? (
-        <Spinner size="lg" center label="Memuat daftar ruangan..." />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Memuat daftar ruangan">
+          {Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-48 rounded-lg" />)}
+        </div>
       ) : isError ? (
         <ErrorState
           title="Gagal Memuat Ruangan"
@@ -87,25 +95,17 @@ export default function RoomsPage() {
           onRetry={refetch}
         />
       ) : roomsData?.data?.length === 0 ? (
-        <Card>
-          <CardContent className="py-16">
-            <div className="flex flex-col items-center gap-4 text-center">
-              <Building2 className="w-16 h-16 text-muted-foreground/40" />
-              <div>
-                <p className="text-lg font-medium text-foreground">Tidak ada ruangan ditemukan</p>
-                <p className="text-sm text-muted-foreground mt-1">Coba ubah filter pencarian atau kategori</p>
-              </div>
-              <Button variant="outline" onClick={() => { setSearch(''); setCategoryId(''); setCapacity(''); resetToFirstPage(); }}>
-                <RotateCcw className="w-4 h-4 mr-1" /> Reset Filter
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={Building2}
+          title="Ruangan tidak ditemukan"
+          description="Coba ubah nama, kategori, atau kapasitas yang dipilih."
+          action={{ label: 'Reset filter', onClick: () => { setSearch(''); setCategoryId(''); setCapacity(''); resetToFirstPage(); } }}
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {roomsData?.data?.map((room) => (
             <Link key={room.id} href={`/rooms/${room.id}`}>
-              <Card className="hover:shadow-md transition-all cursor-pointer h-full hover:border-primary/50">
+              <Card className="h-full cursor-pointer transition-colors hover:border-primary/50">
                 <CardContent className="p-5">
                   <div className="mb-3">
                     <h3 className="font-semibold text-foreground">{getRoomDisplayName(room)}</h3>

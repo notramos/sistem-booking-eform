@@ -15,10 +15,10 @@ import type { CalendarEvent } from '@/types';
  */
 export function TooltipCell({ event }: { event: CalendarEvent }) {
   const color = event.status === 'completed'
-    ? '#87919A'
+    ? 'hsl(var(--muted-foreground))'
     : event.room.toLowerCase().includes('auditorium')
-      ? '#8273A8'
-      : '#5E8C72';
+      ? 'hsl(var(--info))'
+      : 'hsl(var(--success))';
   const isRecurring = event.extendedProps?.is_recurring;
 
   return (

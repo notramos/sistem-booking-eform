@@ -930,6 +930,17 @@ export function getServiceFieldLabel(typeKey: string | undefined, fieldName: str
   return prettifyFieldName(fieldName);
 }
 
+export function getServiceFieldType(typeKey: string | undefined, fieldName: string): string | undefined {
+  const config = typeKey ? (SERVICE_TYPE_MAP[typeKey] ?? SERVICE_TYPES.find((type) => type.label === typeKey)) : undefined;
+  for (const step of config?.steps ?? []) {
+    for (const section of step.sections) {
+      const field = section.fields.find((item) => item.name.replace(/^dynamic_fields\./, '') === fieldName);
+      if (field) return field.type;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Opsi jam jadwal misa tergantung hari dari `tanggal_misa` yang dipilih:
  * Jumat pertama > Minggu > Sabtu (pagi dan sore) > jadwal harian.

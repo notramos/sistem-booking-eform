@@ -38,7 +38,7 @@ export function StatusStepper({ steps }: { steps: StepperStep[] }) {
           <div
             className={cn(
               'h-full rounded-full transition-all',
-              activeStep?.state === 'rejected' ? 'bg-red-500' : activeStep?.state === 'revision' ? 'bg-orange-500' : 'bg-[#5E8C72]'
+              activeStep?.state === 'rejected' ? 'bg-destructive' : activeStep?.state === 'revision' ? 'bg-warning' : 'bg-success'
             )}
             style={{ width: `${progress}%` }}
           />
@@ -46,19 +46,28 @@ export function StatusStepper({ steps }: { steps: StepperStep[] }) {
         <p className="mt-1.5 text-[11px] text-muted-foreground">Tahap {activeIndex + 1} dari {steps.length}</p>
       </div>
 
-    <div className="hidden sm:flex items-start w-full overflow-x-auto">
+    <div className="relative hidden w-full min-w-0 items-start sm:flex">
       {steps.map((step, i) => {
         const isLast = i === steps.length - 1;
         return (
-          <div key={i} className={cn('flex items-start', !isLast && 'flex-1 min-w-[64px]')}>
-            <div className="flex flex-col items-center gap-1.5 px-1">
+          <div key={i} className="relative flex min-w-0 flex-1 flex-col items-center">
+            {!isLast && (
+              <div
+                aria-hidden="true"
+                className={cn(
+                  'absolute left-1/2 top-[17px] z-0 h-0.5 w-full',
+                  step.state === 'done' ? 'bg-success' : 'bg-border'
+                )}
+              />
+            )}
+            <div className="relative z-10 flex min-w-0 flex-col items-center gap-1.5 px-1">
               <div
                 className={cn(
                   'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold',
-                  step.state === 'done' && 'border-green-500 bg-green-500 text-white',
+                  step.state === 'done' && 'border-success bg-success text-success-foreground',
                   step.state === 'current' && 'border-primary bg-primary text-primary-foreground ring-4 ring-primary/15',
-                  step.state === 'rejected' && 'border-red-500 bg-red-500 text-white',
-                  step.state === 'revision' && 'border-orange-500 bg-orange-500 text-white',
+                  step.state === 'rejected' && 'border-destructive bg-destructive text-destructive-foreground',
+                  step.state === 'revision' && 'border-warning bg-warning text-warning-foreground',
                   step.state === 'todo' && 'border-border bg-muted text-muted-foreground'
                 )}
               >
@@ -74,21 +83,13 @@ export function StatusStepper({ steps }: { steps: StepperStep[] }) {
               </div>
               <span
                 className={cn(
-                  'text-center text-[11px] sm:text-xs font-medium leading-tight max-w-[80px]',
+                  'max-w-full break-words text-center text-[11px] font-medium leading-tight sm:text-xs',
                   step.state === 'todo' ? 'text-muted-foreground' : 'text-foreground'
                 )}
               >
                 {step.label}
               </span>
             </div>
-            {!isLast && (
-              <div
-                className={cn(
-                  'mt-[17px] h-0.5 flex-1 rounded',
-                  step.state === 'done' ? 'bg-green-500' : 'bg-border'
-                )}
-              />
-            )}
           </div>
         );
       })}

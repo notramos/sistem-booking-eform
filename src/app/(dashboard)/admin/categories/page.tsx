@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Plus, Pencil, Trash2, X, XCircle } from 'lucide-react';
 import type { RoomCategory, RoomFacility } from '@/types';
 import { ParishAreaManager } from '@/components/admin/ParishAreaManager';
+import { PageHeader } from '@/components/layout/PageHeader';
 
 function CategoryManager() {
   const qc = useQueryClient();
@@ -345,10 +346,7 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Master Data</h1>
-        <p className="text-muted-foreground mt-1">Kelola kategori, fasilitas, wilayah, dan lingkungan paroki</p>
-      </div>
+      <PageHeader context="Administrasi" title="Master data" description="Kelola kategori ruangan, fasilitas, wilayah, dan lingkungan paroki." />
 
       <Tabs defaultValue="categories" value={tab} onValueChange={setTab}>
         <TabsList className="grid h-auto w-full grid-cols-3 sm:w-auto">

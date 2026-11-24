@@ -5,9 +5,11 @@ import Link from 'next/link'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ErrorState } from '@/components/ui/error-state'
 import { Pagination } from '@/components/ui/pagination'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Bell, CheckCheck, ChevronRight } from 'lucide-react'
 import { useNotifications, useMarkNotificationRead, useMarkAllNotificationsRead } from '@/hooks/useNotifications'
 import { getNotificationMeta, getNotificationTitle, getNotificationDescription, getNotificationHref } from '@/lib/notifications'
@@ -72,7 +74,7 @@ function NotificationRow({ notification, onRead }: { notification: Notification;
 export default function NotificationsPage() {
   const [page, setPage] = useState(1)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const { data, isLoading } = useNotifications({ page })
+  const { data, isLoading, isError, refetch } = useNotifications({ page })
   const markRead = useMarkNotificationRead()
   const markAllRead = useMarkAllNotificationsRead()
 
@@ -97,22 +99,19 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Notifikasi</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {unreadCount > 0
-              ? `${unreadCount} belum dibaca di halaman ini`
-              : 'Semua notifikasi di halaman ini sudah dibaca'}
-          </p>
-        </div>
-        {unreadCount > 0 && (
+      <PageHeader
+        context="Pembaruan akun"
+        title="Notifikasi"
+        description={isLoading ? 'Memuat notifikasi...' : isError && !data ? 'Notifikasi belum dapat dimuat.' : unreadCount > 0 ? `${unreadCount} belum dibaca di halaman ini` : 'Semua notifikasi di halaman ini sudah dibaca'}
+        actions={unreadCount > 0 ? (
           <Button variant="outline" size="sm" className="gap-2 self-start" onClick={() => markAllRead.mutate()} disabled={markAllRead.isPending}>
             <CheckCheck className="h-4 w-4" />
             Tandai semua dibaca
           </Button>
-        )}
-      </div>
+        ) : undefined}
+      />
+
+      {filter === 'unread' && <p className="text-sm text-muted-foreground">Filter hanya berlaku untuk halaman ini. Periksa halaman lain untuk melihat notifikasi lainnya.</p>}
 
       <SegmentedControl
         options={[
@@ -126,12 +125,16 @@ export default function NotificationsPage() {
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <Spinner size="lg" center label="Memuat notifikasi..." />
+            <div className="space-y-1 p-4" role="status" aria-label="Memuat notifikasi">
+              {Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-20 w-full rounded-md" />)}
+            </div>
+          ) : isError && !data ? (
+            <ErrorState title="Notifikasi gagal dimuat" message="Periksa koneksi Anda dan coba lagi." onRetry={() => void refetch()} />
           ) : visible.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
               <Bell className="h-10 w-10 text-muted-foreground/40" />
               <p className="text-sm text-muted-foreground">
-                {filter === 'unread' ? 'Tidak ada notifikasi yang belum dibaca' : 'Belum ada notifikasi'}
+                {filter === 'unread' ? 'Tidak ada notifikasi yang belum dibaca di halaman ini' : 'Belum ada notifikasi'}
               </p>
             </div>
           ) : (
