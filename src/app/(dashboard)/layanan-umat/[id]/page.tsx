@@ -117,6 +117,7 @@ export default function LayananUmatDetailPage() {
   const typeConfig = SERVICE_TYPE_MAP[service.service_type];
   const needsSchedule = ['permohonan_misa', 'konsultasi_romo', 'sakramen_minyak_suci'].includes(service.service_type);
   const hasActions = isStaff && service.status === 'pending' && service.service_type !== 'intensi_misa';
+  const isScheduledPriestService = ['permohonan_misa', 'konsultasi_romo'].includes(service.service_type);
   const canApproveAfterChecklist = approvalChecks.every(Boolean);
   const completedChecks = approvalChecks.filter(Boolean).length;
 
@@ -135,7 +136,13 @@ export default function LayananUmatDetailPage() {
         )}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button className="min-h-11 w-full gap-2" onClick={() => setShowApprove(true)} disabled={!canApproveAfterChecklist}>
+        <Button className="min-h-11 w-full gap-2" onClick={() => {
+          const fields = service.dynamic_fields ?? {};
+          setFinalDate(String(fields.tanggal_misa_diminta ?? fields.tanggal_diminta ?? ''));
+          setFinalTime(String(fields.jam_misa_diminta ?? ''));
+          setFinalPlace(service.service_type === 'konsultasi_romo' ? 'Pastoral' : [fields.tempat_misa, fields.alamat_misa].filter(Boolean).join(', '));
+          setShowApprove(true);
+        }} disabled={!canApproveAfterChecklist}>
           <CheckCircle2 className="h-4 w-4" aria-hidden /> Setujui
         </Button>
         <Button variant="outline" className="min-h-11 w-full gap-2 border-destructive/25 text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive" onClick={() => setShowReject(true)}>
@@ -247,7 +254,7 @@ export default function LayananUmatDetailPage() {
   const handleApprove = async () => {
     await approveMutation.mutateAsync({ id: service.id, notes: approveNotes || undefined,
       ...(needsSchedule ? { service_date: finalDate, service_time: finalTime, service_place: finalPlace } : {}),
-      ...(service.service_type === 'permohonan_misa' ? { priest_type: priestType, priest, service_end_time: priestType === 'parish' ? endTime : undefined } : {}) });
+      ...(isScheduledPriestService ? { priest_type: priestType, priest, service_end_time: priestType === 'parish' ? endTime : undefined } : {}) });
     setShowApprove(false);
     setApproveNotes('');
   };
@@ -339,7 +346,7 @@ export default function LayananUmatDetailPage() {
       )}
 
       {/* Status stepper */}
-      {isStaff && service.service_type === 'permohonan_misa' && service.dynamic_fields?.priest_type === 'parish' && service.status === 'approved' && (
+      {isStaff && isScheduledPriestService && service.dynamic_fields?.priest_type === 'parish' && service.status === 'approved' && (
         <div className="rounded-lg border p-4 text-sm">
           <p className="font-medium">Google Calendar</p>
           <p className="mt-1 text-muted-foreground">{service.dynamic_fields?.calendar_status === 'synced' ? 'Jadwal sudah dikirim ke Google Calendar.' : 'Jadwal belum tersinkron ke Google Calendar.'}</p>
@@ -454,10 +461,11 @@ export default function LayananUmatDetailPage() {
           <div className="py-2">
             {needsSchedule && <div className="mb-4 space-y-3 rounded-lg border bg-muted/20 p-3">
               <p className="text-sm font-semibold">Jadwal final dari sekretariat *</p>
+              <p className="text-xs text-muted-foreground">{service.service_type === 'konsultasi_romo' ? `Preferensi umat: ${String(service.dynamic_fields?.waktu_preferensi ?? '-')}. Pilih jam pasti setelah konfirmasi dengan romo.` : 'Tanggal, jam, dan alamat diisi dari permintaan umat. Sesuaikan jika hasil konfirmasi berbeda.'}</p>
               <Input label="Tanggal" type="date" min={new Date().toLocaleDateString('en-CA')} value={finalDate} onChange={(event) => setFinalDate(event.target.value)} />
               <Input label="Jam" type="time" value={finalTime} onChange={(event) => setFinalTime(event.target.value)} />
-              <Input label="Tempat" value={finalPlace} onChange={(event) => setFinalPlace(event.target.value)} placeholder="Gereja, rumah, atau lokasi lain" />
-              {service.service_type === 'permohonan_misa' && <div className="space-y-3">
+              <Input label="Tempat" value={finalPlace} onChange={(event) => setFinalPlace(event.target.value)} readOnly={service.service_type === 'konsultasi_romo'} placeholder="Gereja, rumah, atau lokasi lain" />
+              {isScheduledPriestService && <div className="space-y-3">
                 <label className="block text-sm font-medium" htmlFor="priest-type">Romo yang sudah dikonfirmasi</label>
                 <select id="priest-type" className="h-10 w-full rounded-md border bg-background px-3" value={priestType} onChange={(event) => { setPriestType(event.target.value); setPriest(''); }}>
                   <option value="">Pilih jenis romo</option><option value="parish">Romo paroki</option><option value="external">Romo luar paroki</option>
@@ -472,7 +480,7 @@ export default function LayananUmatDetailPage() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setShowApprove(false); setApproveNotes(''); }}>Batal</Button>
-            <Button onClick={handleApprove} disabled={!canApproveAfterChecklist || (needsSchedule && (!finalDate || !finalTime || !finalPlace.trim())) || (service.service_type === 'permohonan_misa' && (!priestType || !priest.trim() || (priestType === 'parish' && (!endTime || endTime <= finalTime))))} loading={approveMutation.isPending}>
+            <Button onClick={handleApprove} disabled={!canApproveAfterChecklist || (needsSchedule && (!finalDate || !finalTime || !finalPlace.trim())) || (isScheduledPriestService && (!priestType || !priest.trim() || (priestType === 'parish' && (!endTime || endTime <= finalTime))))} loading={approveMutation.isPending}>
               Ya, Setujui
             </Button>
           </DialogFooter>
