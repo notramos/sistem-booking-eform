@@ -26,7 +26,7 @@ export const authApi = {
     apiClient.post<ApiResponse<{ verification_token: string }>>('/auth/register/verify', { phone, code }),
 
   registerComplete: async (data: {
-    phone: string; verification_token: string; email: string; name: string;
+    phone: string; email: string; name: string;
     password: string; password_confirmation: string;
     wilayah_id?: string; lingkungan_id?: string; parish?: string;
   }) => {
