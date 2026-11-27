@@ -430,8 +430,9 @@ export default function NewCongregationServicePage() {
                 <Info className="w-4 h-4 mt-0.5 shrink-0" />
                 <p>
                   <span className="font-medium text-foreground">Perhatian: </span>
-                  Data yang sudah dikirim akan diverifikasi oleh sekretariat. Pastikan semua data
-                  yang diisi sudah benar dan lengkap.
+                  {config.value === 'intensi_misa'
+                    ? 'Intensi Misa akan langsung tercatat setelah dikirim. Pastikan data sudah benar dan lengkap.'
+                    : 'Data yang sudah dikirim akan diverifikasi oleh sekretariat. Pastikan semua data sudah benar dan lengkap.'}
                 </p>
               </div>
 

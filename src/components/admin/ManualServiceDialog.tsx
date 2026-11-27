@@ -28,12 +28,6 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
 /** Jenis pelayanan yang sudah punya form entri manual. Tambahkan value lain di sini kalau formnya sudah dibuat. */
 const AVAILABLE_MANUAL_TYPES = ['intensi_misa'];
 
-const STATUS_OPTIONS = [
-  { value: 'approved', label: 'Disetujui' },
-  { value: 'pending', label: 'Menunggu' },
-  { value: 'rejected', label: 'Ditolak' },
-];
-
 /**
  * Tambah permohonan pelayanan umat langsung tanpa lewat form wizard umat —
  * untuk permohonan yang datang lewat kertas/WA/telepon dan perlu dicatat
@@ -58,7 +52,6 @@ export function ManualServiceDialog() {
   const [doaArwah, setDoaArwah] = useState('');
   const [permohonanLainnya, setPermohonanLainnya] = useState('');
   const [stipendiumAmount, setStipendiumAmount] = useState('');
-  const [status, setStatus] = useState('approved');
   const [receivedAt, setReceivedAt] = useState(nowWibInput);
 
   const lingkunganOptions = useMemo(
@@ -89,7 +82,6 @@ export function ManualServiceDialog() {
     setDoaArwah('');
     setPermohonanLainnya('');
     setStipendiumAmount('');
-    setStatus('approved');
     setReceivedAt(nowWibInput());
   };
 
@@ -113,7 +105,7 @@ export function ManualServiceDialog() {
         region: region || undefined,
         neighborhood: neighborhood.trim() || undefined,
         contact: contact.trim(),
-        status: status as 'pending' | 'approved' | 'rejected',
+        status: 'approved',
         received_at: receivedAt ? `${receivedAt}:00+07:00` : undefined,
         dynamic_fields: {
           tanggal_misa: tanggalStr,
@@ -243,11 +235,7 @@ export function ManualServiceDialog() {
                   <Input label="Terbilang" readOnly value={stipendiumTerbilang} placeholder="Terisi otomatis" />
                 </div>
 
-                <Select label="Status *" value={status} onChange={(e) => setStatus(e.target.value)}>
-                  {STATUS_OPTIONS.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </Select>
+                <p className="text-sm text-muted-foreground">Intensi Misa langsung tercatat tanpa persetujuan.</p>
               </div>
 
               <DialogFooter>

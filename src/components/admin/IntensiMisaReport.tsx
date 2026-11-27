@@ -15,7 +15,7 @@ import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Pagination } from '@/components/ui/pagination';
 
-const statuses: Record<string, string> = { approved: 'Disetujui', pending: 'Menunggu', rejected: 'Ditolak' };
+const statuses: Record<string, string> = { approved: 'Tercatat', pending: 'Menunggu (data lama)', rejected: 'Ditolak (data lama)' };
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' });
 const todayWib = () => new Date(`${nowWibInput().slice(0, 10)}T00:00:00`);
 
@@ -23,7 +23,7 @@ export function IntensiMisaReport() {
   const [start, setStart] = useState<Date | undefined>(todayWib);
   const [end, setEnd] = useState<Date | undefined>(todayWib);
   const [schedule, setSchedule] = useState('');
-  const [status, setStatus] = useState('approved');
+  const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
   const params = {

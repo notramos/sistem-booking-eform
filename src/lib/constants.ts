@@ -29,6 +29,8 @@ export const PURPOSE_LABELS: Record<string, string> = {
   latihan_musik: 'Latihan Musik',
   latihan_koor: 'Latihan Koor',
   latihan_lektor_pemazmur: 'Latihan Lektor & Pemazmur',
+  misdinar: 'Misdinar',
+  gladi_perkawinan: 'Gladi Bersih (Misa Perkawinan)',
   pembinaan: 'Pembinaan',
   rapat: 'Rapat Pelayanan',
   seminar: 'Seminar & Training',

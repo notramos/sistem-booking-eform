@@ -34,7 +34,7 @@ export interface CreateManualCongregationServicePayload extends CreateCongregati
 }
 
 export const congregationServicesApi = {
-  list: (params?: { status?: string; service_type?: string; page?: number }) =>
+  list: (params?: { status?: string; service_type?: string; approval_queue?: boolean; page?: number }) =>
     apiClient.get<PaginatedResponse<CongregationService>>('/congregation-services', { params }),
 
   get: (id: string) =>
@@ -51,7 +51,7 @@ export const congregationServicesApi = {
 
   remove: (id: string) => apiClient.delete<ApiResponse>(`/congregation-services/${id}`),
 
-  approve: (id: string, payload?: { notes?: string; service_date?: string; service_time?: string; service_place?: string }) =>
+  approve: (id: string, payload?: { notes?: string; service_date?: string; service_time?: string; service_place?: string; priest_type?: string; priest?: string; service_end_time?: string }) =>
     apiClient.post<ApiResponse<CongregationService>>(`/congregation-services/${id}/approve`, payload),
 
   reject: (id: string, reason: string) =>

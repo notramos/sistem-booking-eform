@@ -27,7 +27,7 @@ export default function DashboardPage() {
   const { user, hasAnyRole } = useAuth();
   const isStaff = hasAnyRole(STAFF_ROLES);
   const { data: myBookings, isLoading: bookingsLoading, isError: bookingsError, refetch: refetchBookings } = useMyBookings(undefined, 1, undefined, 4);
-  const { data: pendingServices, isLoading: servicesLoading, isError: servicesError } = useCongregationServices({ status: 'pending', page: 1 });
+  const { data: pendingServices, isLoading: servicesLoading, isError: servicesError } = useCongregationServices({ status: 'pending', approval_queue: true, page: 1 });
   const { data: pendingBookings, isLoading: pendingLoading, isError: pendingError } = usePendingBookings(isStaff, 1);
   const bookingItems = myBookings?.data ?? [];
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'Anda';

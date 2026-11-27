@@ -16,7 +16,7 @@ import { XCircle, CalendarDays, ClipboardList, ChevronRight, MapPin, Cake } from
 
 export function ServiceApprovalsTab() {
   const [page, setPage] = useState(1);
-  const { data, isLoading, isError, refetch } = useCongregationServices({ status: 'pending', page });
+  const { data, isLoading, isError, refetch } = useCongregationServices({ status: 'pending', approval_queue: true, page });
 
   const services = data?.data ?? [];
 

@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { BookingApprovalsTab } from '@/components/approvals/BookingApprovalsTab';
 import { ServiceApprovalsTab } from '@/components/approvals/ServiceApprovalsTab';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { GoogleCalendarConnection } from '@/components/approvals/GoogleCalendarConnection';
 
 export default function ApprovalsPage() {
   const { hasAnyRole } = useAuth();
@@ -17,7 +18,7 @@ export default function ApprovalsPage() {
   // Query halaman pertama di-dedupe otomatis oleh react-query dengan query yang sama
   // di dalam masing-masing tab (queryKey identik) — dipakai di sini hanya untuk label jumlah pending.
   const { data: pendingBookings } = usePendingBookings(isStaff, 1);
-  const { data: pendingServices } = useCongregationServices({ status: 'pending', page: 1 });
+  const { data: pendingServices } = useCongregationServices({ status: 'pending', approval_queue: true, page: 1 });
 
   const bookingCount = pendingBookings?.meta?.total ?? 0;
   const serviceCount = pendingServices?.meta?.total ?? 0;
@@ -25,6 +26,7 @@ export default function ApprovalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader context="Antrean kerja" title="Persetujuan" description="Tinjau booking ruangan dan permohonan pelayanan yang membutuhkan keputusan." />
+      {isStaff && <GoogleCalendarConnection />}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <TabsList>

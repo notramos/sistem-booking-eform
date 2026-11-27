@@ -95,7 +95,7 @@ export default function LayananUmatPage() {
             <div className="mb-3 flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-sm font-semibold text-foreground">Layanan terbatas atau belum tersedia</h2></div>
             <ul className="divide-y rounded-lg border bg-card">
               {unavailableServiceTypes.map((serviceType) => {
-                const roleRestricted = ['permohonan_misa', 'sakramen_minyak_suci'].includes(serviceType.value);
+                const roleRestricted = serviceType.value === 'permohonan_misa';
                 return <li key={serviceType.value} className="flex items-center justify-between gap-3 px-4 py-3 text-sm"><span className="font-medium text-foreground">{serviceType.label}</span><span className="text-right text-xs text-muted-foreground">{roleRestricted ? 'Khusus Ketua Lingkungan' : 'Segera hadir'}</span></li>;
               })}
             </ul>
@@ -156,7 +156,7 @@ export default function LayananUmatPage() {
                         </div>
 
                         <Badge className={getStatusColor(service.status)}>
-                          {getStatusLabel(service.status)}
+                          {service.service_type === 'intensi_misa' && service.status === 'approved' ? 'Tercatat' : getStatusLabel(service.status)}
                         </Badge>
                       </div>
                     </CardContent>

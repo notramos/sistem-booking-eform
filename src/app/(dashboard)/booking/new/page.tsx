@@ -521,7 +521,7 @@ export default function NewBookingPage() {
               <label htmlFor="purposeType" className="mb-1.5 block text-sm font-medium">Jenis Kegiatan *</label>
               <select id="purposeType" className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" {...register('purposeType', { onChange: () => setSelectedRoomId(null) })}>
                 <option value="">Pilih jenis kegiatan</option>
-                {(['latihan_koor', 'latihan_lektor_pemazmur', 'acara_lainnya'] as const).map((value) => (
+                {(['latihan_koor', 'latihan_lektor_pemazmur', 'misdinar', 'gladi_perkawinan', 'acara_lainnya'] as const).map((value) => (
                   <option key={value} value={value}>{PURPOSE_LABELS[value]}</option>
                 ))}
               </select>

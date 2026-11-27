@@ -118,7 +118,7 @@ export function AllServicesTable() {
                       <TableCell className="hidden md:table-cell">{service.user?.name ?? '-'}</TableCell>
                       <TableCell>{formatDate(service.created_at)}</TableCell>
                       <TableCell>
-                        <Badge className={getStatusColor(service.status)}>{getStatusLabel(service.status)}</Badge>
+                        <Badge className={getStatusColor(service.status)}>{service.service_type === 'intensi_misa' && service.status === 'approved' ? 'Tercatat' : getStatusLabel(service.status)}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">

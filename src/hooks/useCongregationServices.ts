@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { congregationServicesApi } from '@/lib/api/congregation-services';
 
-export function useCongregationServices(params?: { status?: string; service_type?: string; page?: number }) {
+export function useCongregationServices(params?: { status?: string; service_type?: string; approval_queue?: boolean; page?: number }) {
   return useQuery({
     queryKey: ['congregation-services', params],
     queryFn: async () => {
@@ -89,8 +89,8 @@ export function useApproveCongregationService() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, notes, service_date, service_time, service_place }: { id: string; notes?: string; service_date?: string; service_time?: string; service_place?: string }) =>
-      congregationServicesApi.approve(id, { notes, service_date, service_time, service_place }),
+    mutationFn: ({ id, ...payload }: { id: string; notes?: string; service_date?: string; service_time?: string; service_place?: string; priest_type?: string; priest?: string; service_end_time?: string }) =>
+      congregationServicesApi.approve(id, payload),
     onSuccess: () => {
       toast.success('Permohonan berhasil disetujui');
       queryClient.invalidateQueries({ queryKey: ['congregation-services'] });
