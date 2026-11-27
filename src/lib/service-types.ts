@@ -812,8 +812,7 @@ export const SERVICE_TYPES: ServiceTypeConfig[] = [
               // tetap paroki, padahal permohonan ini justru di luar jadwal tersebut.
               { name: 'dynamic_fields.tanggal_misa_diminta', label: 'Tanggal Diminta', type: 'date', required: true, dynamicField: true },
               { name: 'dynamic_fields.jam_misa_diminta', label: 'Jam Diminta', type: 'time', required: true, dynamicField: true },
-              { name: 'dynamic_fields.tempat_misa', label: 'Tempat Misa', type: 'text', required: true, placeholder: 'Gereja / rumah / balai lingkungan', dynamicField: true },
-              { name: 'dynamic_fields.alamat_misa', label: 'Alamat Lengkap (bila di luar gereja)', type: 'textarea', required: false, colSpan: 2, placeholder: 'Alamat tempat misa diadakan', dynamicField: true },
+              { name: 'dynamic_fields.tempat_misa', label: 'Alamat Tempat Misa', type: 'textarea', required: true, colSpan: 2, placeholder: 'Nama tempat dan alamat lengkap pelaksanaan misa', dynamicField: true },
               { name: 'dynamic_fields.kebutuhan_petugas', label: 'Kebutuhan Petugas (opsional)', type: 'textarea', required: false, colSpan: 2, placeholder: 'Misdinar, lektor, organis, dll', dynamicField: true },
             ],
           },

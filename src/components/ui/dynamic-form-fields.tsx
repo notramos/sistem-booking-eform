@@ -49,6 +49,7 @@ export function DynamicFormFields({
                   id={fieldKey}
                   label={`${field.label}${field.required ? ' *' : ''}`}
                   placeholder={field.placeholder}
+                  maxLength={fieldKey === 'dynamic_fields.tempat_misa' ? 255 : undefined}
                   value={value}
                   onChange={(e) => onChange(fieldKey, e.target.value)}
                   error={error}
