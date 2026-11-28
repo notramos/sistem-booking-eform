@@ -21,7 +21,7 @@ export function useUnreadNotificationCount() {
       const res = await notificationsApi.unreadCount();
       return res.data.data;
     },
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
   });
 }
 

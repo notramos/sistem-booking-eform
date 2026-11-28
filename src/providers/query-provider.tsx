@@ -12,7 +12,10 @@ export function QueryProvider({ children }: { children: ReactNode }) {
             staleTime: 60 * 1000,
             gcTime: 5 * 60 * 1000,
             refetchOnWindowFocus: false,
-            retry: 1,
+            retry: (failureCount, error) => {
+              const status = (error as { status?: number } | null)?.status;
+              return !(status && status >= 500) && failureCount < 1;
+            },
           },
         },
       })

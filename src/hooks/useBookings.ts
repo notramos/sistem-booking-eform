@@ -42,7 +42,7 @@ export function usePendingBookings(enabled: boolean = true, page: number = 1) {
       const res = await bookingsApi.pending(page);
       return res.data;
     },
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
     enabled,
   });
 }
